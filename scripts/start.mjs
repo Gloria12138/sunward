@@ -1,12 +1,20 @@
-import { existsSync as has, mkdirSync, writeFileSync, readFileSync } from 'node:fs'
+import { existsSync as has, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { randomBytes } from 'node:crypto'
 import { spawn, execFileSync } from 'node:child_process'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
-import pg from 'pg'
 process.chdir(fileURLToPath(new URL('..', import.meta.url)))
-if (has('.env')) process.loadEnvFile('.env')
+if (process.argv.includes('--local')) {
+  const { prepareLocal } = await import('./local.mjs')
+  await prepareLocal()
+} else if (
+  has('.env') &&
+  !/^(COMPOSE_PROJECT_NAME|COMPOSE_FILE|PG_SECRET)=/m.test(readFileSync('.env', 'utf8'))
+) {
+  // Legacy source installs can still use .env. Never use the Compose binding code for a Mac space.
+  process.loadEnvFile('.env')
+}
 process.umask(0o077)
 const env = process.env,
   home = resolve(env.SUNWARD_HOME || '.local')
@@ -47,12 +55,17 @@ process.on('uncaughtException', (err) => {
   stop(1)
 })
 async function start() {
+  const { default: pg } = await import('pg')
   if (!env.DATABASE_URL) {
-    const pgBin = await import('@embedded-postgres/darwin-arm64').catch(() => null)
-    if (!pgBin) throw Error('请配置 DATABASE_URL，或用 Docker Compose 启动。')
-    const data = home + '/postgres',
-      file = home + '/pgpass',
-      pw = secret(file),
+    const platform = process.platform + '-' + process.arch
+    const pgBin = await import('@embedded-postgres/' + platform).catch(() => null)
+    if (!pgBin)
+      throw Error('缺少适用于 ' + platform + ' 的内置 PostgreSQL，请安装可选依赖或配置 DATABASE_URL。')
+    const data = home + '/postgres'
+    const file = home + '/pgpass'
+    if (has(data + '/PG_VERSION') && !has(file))
+      throw Error('已有本机数据库缺少 pgpass。请先从备份恢复与数据库配套的 pgpass 文件。')
+    const pw = secret(file),
       port = env.PG_LOCAL_PORT || '55437'
     if (!has(data + '/PG_VERSION')) {
       execFileSync(
@@ -103,7 +116,12 @@ async function start() {
     }
   }
   if (!ready) throw Error('数据库未就绪，请检查端口和连接配置')
-  writeFileSync(home + '/app.pid', String(process.pid))
+  const pidFile = home + '/app.pid'
+  writeFileSync(pidFile, String(process.pid))
+  process.on('exit', () => {
+    if (has(pidFile) && readFileSync(pidFile, 'utf8') === String(process.pid))
+      rmSync(pidFile, { force: true })
+  })
   if (env.DB_ONLY) {
     console.log('数据库测试运行中')
     return

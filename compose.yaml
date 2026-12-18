@@ -17,7 +17,7 @@ services:
     environment:
       POSTGRES_USER: sunward
       POSTGRES_DB: sunward
-      POSTGRES_PASSWORD: ${PG_SECRET:?Run bash deploy.sh first}
+      POSTGRES_PASSWORD: ${PG_SECRET:?Run bash deploy-docker.sh first}
     volumes:
       - data:/var/lib/postgresql/data
     healthcheck:

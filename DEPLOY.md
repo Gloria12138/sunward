@@ -2,7 +2,7 @@
 
 适合个人使用的 2 vCPU、8 GB Linux 服务器。本文以全新 Ubuntu 24.04 LTS 为例，使用 Docker Compose 运行前端、后端、定时任务和 PostgreSQL。AI 通过所选服务的 API 运行，无需在服务器上安装模型或 GPU 驱动。
 
-> **最快路径**　上传并解压源码，进入 `sunward` 目录，运行 `bash deploy.sh`。通过 SSH 隧道访问，点「登录 / 注册」创建个人账号。体验空间仅在浏览器内存运行，刷新恢复示例。Mac 数据不会自动上传。
+> **最快路径**　上传并解压源码，进入 `sunward` 目录，运行 `bash deploy-docker.sh`。通过 SSH 隧道访问，点「登录 / 注册」创建个人账号。体验空间仅在浏览器内存运行，刷新恢复示例。Mac 数据不会自动上传。
 
 ## 01　先选访问方式
 
@@ -93,7 +93,7 @@ docker compose version
 cd /opt
 unzip -q -n sunward-source.zip
 cd /opt/sunward
-bash deploy.sh
+bash deploy-docker.sh
 ```
 
 首次构建需要下载镜像和依赖，请保持网络可用。部署脚本会生成权限为 `600` 的 `.env`，写入独立的数据库密码、旧版空间绑定码，自动建表、启动应用并等待健康检查。脚本不修改安全组、系统防火墙或 DNS。再次运行沿用现有配置和数据卷。
@@ -163,7 +163,7 @@ ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:14317:127.0.0.1:4317 ecs-user@20
 ```bash
 cd /opt/sunward
 getent ahosts tasks.example.com
-bash deploy.sh --domain tasks.example.com
+bash deploy-docker.sh --domain tasks.example.com
 docker compose logs --tail=60 web
 curl -fsS https://tasks.example.com/api/health
 ```
@@ -174,7 +174,7 @@ curl -fsS https://tasks.example.com/api/health
 
 ```bash
 cd /opt/sunward
-bash deploy.sh --private
+bash deploy-docker.sh --private
 docker compose ps
 ```
 
@@ -199,7 +199,7 @@ df -h /var/lib/docker
 
 **持久化**　数据库在命名卷 `sunward_data`。`sunward_caddy_data` 与 `sunward_caddy_config` 保存 Caddy 的状态。容器采用 `unless-stopped` 重启策略。服务正常运行时，Docker 服务随系统启动即可恢复容器。手动停止后需要手动启动。
 
-**配置文件**　服务器使用 `/opt/sunward/.env`。请保留一行一个 `名称=值` 的格式，避免在值外添加引号或行尾注释。修改后再执行 `bash deploy.sh`。请保留项目名 `sunward`。
+**配置文件**　服务器使用 `/opt/sunward/.env`。请保留一行一个 `名称=值` 的格式，避免在值外添加引号或行尾注释。修改后再执行 `bash deploy-docker.sh`。请保留项目名 `sunward`。
 
 | 变量 | 含义与注意事项 |
 | --- | --- |
@@ -208,7 +208,7 @@ df -h /var/lib/docker
 | `LOCAL_MODEL_URL`、`LOCAL_MODEL_NAME` | 可选，内网推理地址及模型名，例如 `http://llama:8080/v1` 和 `Qwen2.5-1.5B`。 |
 | `LOCAL_MODEL_RPM`、`LOCAL_MODEL_DAILY` | 免费模型每分钟和每日额度，正整数，默认分别为 5 和 50。 |
 | `SUNWARD_PORT` | 服务器回环地址端口，默认 4317。若改为 4318，将 SSH 隧道最右端也改成 4318。 |
-| `SUNWARD_DOMAIN`、`COMPOSE_FILE` | 通过 `--domain` 和 `--private` 管理。直接运行 `bash deploy.sh` 保留当前模式。 |
+| `SUNWARD_DOMAIN`、`COMPOSE_FILE` | 通过 `--domain` 和 `--private` 管理。直接运行 `bash deploy-docker.sh` 保留当前模式。 |
 
 ## 08　备份、恢复和迁移
 
@@ -286,7 +286,7 @@ sudo install -m 600 "$HOME/mac-import.dump" /opt/sunward/backups/mac-import.dump
 | 只重启应用及定时进程 | `docker compose restart app` |
 | 暂停全部服务并保留数据 | `docker compose stop` |
 | 恢复已创建的服务 | `docker compose up -d --wait` |
-| 更新配置并重新构建 | `bash deploy.sh` |
+| 更新配置并重新构建 | `bash deploy-docker.sh` |
 | 验证 Compose 配置，不打印密钥 | `docker compose config --quiet` |
 
 > **从单用户版升级**　请先备份数据库并记录所用模型。首次启动新版会移除旧共享体验空间、旧对话预览和服务端模型凭据。保留原个人空间，使用第 03 节绑定码领取。个人 API Key 需在浏览器中重新配置。
@@ -298,7 +298,7 @@ cd /opt/sunward
 bash scripts/backup.sh
 unzip -t /opt/sunward-source.zip
 unzip -o -q /opt/sunward-source.zip -d /opt -x 'sunward/.env' 'sunward/backups/*' 'sunward/.local/*'
-bash deploy.sh
+bash deploy-docker.sh
 docker compose ps
 ```
 

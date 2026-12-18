@@ -14,7 +14,7 @@ main{min-width:0;padding:56px 0 80px;overflow-wrap:anywhere}.intro{font-size:12p
 <main><header><div class="intro">SUNWARD &nbsp; / &nbsp; DOCKER COMPOSE</div><h1>阿里云 ECS 部署指南</h1></header>
 <p>适合个人使用的 2 vCPU、8 GB Linux 服务器。本文以全新 Ubuntu 24.04 LTS 为例，使用 Docker Compose 运行前端、后端、定时任务和 PostgreSQL。AI 通过所选服务的 API 运行，无需在服务器上安装模型或 GPU 驱动。</p>
 <blockquote>
-<p><strong>最快路径</strong>　上传并解压源码，进入 <code>sunward</code> 目录，运行 <code>bash deploy.sh</code>。通过 SSH 隧道访问，点「登录 / 注册」创建个人账号。体验空间仅在浏览器内存运行，刷新恢复示例。Mac 数据不会自动上传。</p>
+<p><strong>最快路径</strong>　上传并解压源码，进入 <code>sunward</code> 目录，运行 <code>bash deploy-docker.sh</code>。通过 SSH 隧道访问，点「登录 / 注册」创建个人账号。体验空间仅在浏览器内存运行，刷新恢复示例。Mac 数据不会自动上传。</p>
 </blockquote>
 <h2 id="s01"><span>01</span>先选访问方式</h2>
 <div class="tbl"><table>
@@ -93,7 +93,7 @@ docker compose version</code></pre></div>
 <div class="snippet"><div class="tool"><span>BASH</span><button type="button">复制</button></div><pre><code>cd /opt
 unzip -q -n sunward-source.zip
 cd /opt/sunward
-bash deploy.sh</code></pre></div>
+bash deploy-docker.sh</code></pre></div>
 <p>首次构建需要下载镜像和依赖，请保持网络可用。部署脚本会生成权限为 <code>600</code> 的 <code>.env</code>，写入独立的数据库密码、旧版空间绑定码，自动建表、启动应用并等待健康检查。脚本不修改安全组、系统防火墙或 DNS。再次运行沿用现有配置和数据卷。</p>
 <div class="snippet"><div class="tool"><span>BASH</span><button type="button">复制</button></div><pre><code>cd /opt/sunward
 docker compose ps
@@ -155,13 +155,13 @@ curl -fsS http://127.0.0.1:4317/api/health</code></pre></div>
 </ol>
 <div class="snippet"><div class="tool"><span>BASH</span><button type="button">复制</button></div><pre><code>cd /opt/sunward
 getent ahosts tasks.example.com
-bash deploy.sh --domain tasks.example.com
+bash deploy-docker.sh --domain tasks.example.com
 docker compose logs --tail=60 web
 curl -fsS https://tasks.example.com/api/health</code></pre></div>
 <p>在外部网络打开 <code>https://tasks.example.com</code>，确认证书有效，重新登录。此模式的会话 Cookie 带有 Secure 属性。建议使用独立的长密码。容器健康检查通过仅表示内部进程正常，请单独验证公网证书和访问。</p>
 <p><strong>切回私有模式</strong>会撤销此 Compose 项目的公网映射，保留数据。切换后检查安全组，按需收回专为本项目放行的 80、443，再按第 04 节访问。</p>
 <div class="snippet"><div class="tool"><span>BASH</span><button type="button">复制</button></div><pre><code>cd /opt/sunward
-bash deploy.sh --private
+bash deploy-docker.sh --private
 docker compose ps</code></pre></div>
 <h2 id="s07"><span>07</span>资源、持久化和配置</h2>
 <div class="tbl"><table>
@@ -199,7 +199,7 @@ docker stats --no-stream $(docker compose ps -q)
 docker system df
 df -h /var/lib/docker</code></pre></div>
 <p><strong>持久化</strong>　数据库在命名卷 <code>sunward_data</code>。<code>sunward_caddy_data</code> 与 <code>sunward_caddy_config</code> 保存 Caddy 的状态。容器采用 <code>unless-stopped</code> 重启策略。服务正常运行时，Docker 服务随系统启动即可恢复容器。手动停止后需要手动启动。</p>
-<p><strong>配置文件</strong>　服务器使用 <code>/opt/sunward/.env</code>。请保留一行一个 <code>名称=值</code> 的格式，避免在值外添加引号或行尾注释。修改后再执行 <code>bash deploy.sh</code>。请保留项目名 <code>sunward</code>。</p>
+<p><strong>配置文件</strong>　服务器使用 <code>/opt/sunward/.env</code>。请保留一行一个 <code>名称=值</code> 的格式，避免在值外添加引号或行尾注释。修改后再执行 <code>bash deploy-docker.sh</code>。请保留项目名 <code>sunward</code>。</p>
 <div class="tbl"><table>
 <thead>
 <tr>
@@ -229,7 +229,7 @@ df -h /var/lib/docker</code></pre></div>
 </tr>
 <tr>
 <td><code>SUNWARD_DOMAIN</code>、<code>COMPOSE_FILE</code></td>
-<td>通过 <code>--domain</code> 和 <code>--private</code> 管理。直接运行 <code>bash deploy.sh</code> 保留当前模式。</td>
+<td>通过 <code>--domain</code> 和 <code>--private</code> 管理。直接运行 <code>bash deploy-docker.sh</code> 保留当前模式。</td>
 </tr>
 </tbody></table></div>
 <h2 id="s08"><span>08</span>备份、恢复和迁移</h2>
@@ -301,7 +301,7 @@ sudo install -m 600 &quot;$HOME/mac-import.dump&quot; /opt/sunward/backups/mac-i
 </tr>
 <tr>
 <td>更新配置并重新构建</td>
-<td><code>bash deploy.sh</code></td>
+<td><code>bash deploy-docker.sh</code></td>
 </tr>
 <tr>
 <td>验证 Compose 配置，不打印密钥</td>
@@ -316,7 +316,7 @@ sudo install -m 600 &quot;$HOME/mac-import.dump&quot; /opt/sunward/backups/mac-i
 bash scripts/backup.sh
 unzip -t /opt/sunward-source.zip
 unzip -o -q /opt/sunward-source.zip -d /opt -x &#39;sunward/.env&#39; &#39;sunward/backups/*&#39; &#39;sunward/.local/*&#39;
-bash deploy.sh
+bash deploy-docker.sh
 docker compose ps</code></pre></div>
 <p>若构建失败，保留原数据和配置，查看日志。需要退回旧版时，使用旧版本源码及相匹配的部署配置。若数据库结构发生不兼容变化，先保存当前数据，再按第 08 节恢复升级前的备份。代码回退不会自动撤销数据库变更。</p>
 <blockquote>

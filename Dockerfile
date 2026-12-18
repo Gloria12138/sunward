@@ -16,7 +16,9 @@ COPY index.html vite.config.ts tsconfig.json playwright.config.ts ./
 RUN pnpm build
 
 FROM deps AS production
-RUN pnpm prune --prod
+# Compose uses the database service. Omit embedded server binaries from the runtime image.
+RUN pnpm prune --prod && \
+    rm -rf node_modules/@embedded-postgres node_modules/.pnpm/@embedded-postgres+*
 
 FROM caddy:2-alpine AS frontend
 COPY deploy/Caddyfile /etc/caddy/Caddyfile

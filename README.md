@@ -4,7 +4,7 @@
 
 向晴是一款可以自己部署的中文个人任务管理工具。你可以从每天出门走半小时开始，也可以把想去的岗位拆成学习目标，把做过的项目整理进下一份简历。
 
-[快速开始](#快速开始) · [使用手册](docs/guide.md) · [服务器部署](DEPLOY.md) · [参与开发](CONTRIBUTING.md) · [Apache-2.0](LICENSE)
+[快速开始](#快速开始) · [免 Docker 启动](#免-docker-启动) · [Docker Compose 部署](#docker-compose-部署) · [使用手册](docs/guide.md) · [服务器部署](DEPLOY.md) · [参与开发](CONTRIBUTING.md) · [Apache-2.0](LICENSE)
 
 ![向晴首页，展示今日安排、成长树和近期成果](docs/images/home.png)
 
@@ -29,31 +29,75 @@
 
 ## 快速开始
 
-### 使用 Docker Compose
+两种方式运行同一套前端、API 和定时任务。已有源码时，直接在 `sunward` 目录下选择一条命令运行即可。
 
-在装有 Git、Bash、Docker Engine 和 Compose 插件的 Linux 主机上执行。部署脚本会生成本机配置，并启动前端、API、定时任务和 PostgreSQL。
+| 使用场景 | 启动命令 | 需要准备 |
+| --- | --- | --- |
+| 自己的 Mac 或 Linux 电脑 | `bash deploy-local.sh` | 推荐 Node.js 24，带 npm 即可 |
+| 长期运行的服务器或已装 Docker 的电脑 | `bash deploy-docker.sh` | Docker、支持 `--wait` 的 Compose 插件、Bash 和 OpenSSL |
 
-```bash
-git clone https://github.com/Gloria12138/sunward.git
-cd sunward
-bash deploy.sh
-```
-
-默认地址为 [http://127.0.0.1:4317](http://127.0.0.1:4317)。在远程服务器上部署时，请按 [部署指南](DEPLOY.md) 通过 SSH 隧道访问或配置 HTTPS。默认允许访客注册，公开访问前请确认访问范围并备份 `.env` 和数据库。
-
-### 从源码运行
-
-推荐 Node.js 24 和 pnpm 11。Apple Silicon Mac 首次运行会初始化本地 PostgreSQL 17。其他平台请先将 `DATABASE_URL` 设为专用 PostgreSQL 17 数据库的连接串，或使用上面的 Docker 方式。
+第一次获取源码可[下载 ZIP](https://github.com/Gloria12138/sunward/archive/refs/heads/main.zip) 后解压进入目录，或用 Git 克隆。
 
 ```bash
 git clone https://github.com/Gloria12138/sunward.git
 cd sunward
-pnpm install --frozen-lockfile
-pnpm build
-pnpm start
 ```
 
-启动后打开 [体验空间](http://127.0.0.1:4317/?demo=1#home)。示例数据仅供体验，刷新后重置。要保留自己的记录，请注册个人账号。默认使用北京时间。定时任务需要服务运行，站内提醒还需要页面处于前台。
+启动成功后打开 [向晴首页](http://127.0.0.1:4317) 注册个人账号，或先试试[体验空间](http://127.0.0.1:4317/?demo=1#home)。体验数据刷新后重置。日常计划按北京时间执行，需要服务持续运行。站内提醒还需要页面处于前台。
+
+### 免 Docker 启动
+
+在 macOS 或 Linux 终端中，用普通用户执行下面这一行。Mac 也可直接用 `zsh deploy-local.sh`。
+
+```bash
+bash deploy-local.sh
+```
+
+- **首次运行**需要联网。脚本检查 Node.js（最低 22.18），优先使用项目指定的 pnpm 11.25.0，也可通过 npm 临时调用。随后安装锁定的依赖、构建前端、初始化 PostgreSQL 17、执行迁移并启动 API 和定时任务。无需手动建表。
+- **数据库**默认使用适配 Apple Silicon、Intel Mac 和 Linux x64 / arm64 的内置 PostgreSQL，仅监听本机。请勿用 `sudo` 启动。已有独立 PostgreSQL 17 时，可在 `.env.local` 填写专用数据库的 `DATABASE_URL`，脚本将跳过内置数据库。账号需有建表权限。
+- **停止和重启**时，前台运行的服务用 `Ctrl+C` 停止。源码和依赖没改时，用 `bash deploy-local.sh --skip-build` 快速启动。更新代码后请先停止旧服务，再运行不带参数的完整命令。
+- **Mac 后台运行**可在首次成功构建并停止前台服务后，双击 `启动向晴.command`。双击 `停止向晴.command` 停止后台服务。双击方式适用于默认配置，详见[使用手册](docs/guide.md)。重复启动已经运行的本机服务会显示访问地址。
+- **数据和配置**默认在 `.local/` 和可选的 `.env.local`，请勿提交或公开。使用内置数据库时，请在服务完全停止后备份整个 `.local/`，包含数据库和配套的 `pgpass`。自备数据库请单独备份。
+
+<details>
+<summary>自定义本机端口或接入已有数据库</summary>
+
+只有需要调整默认值时才创建 `.env.local`。可参考 [.env.local.example](.env.local.example)，系统环境变量优先。网页端口默认 `4317`，内置数据库端口默认 `55437`。例如下面的配置将网页地址改为 [http://127.0.0.1:4320](http://127.0.0.1:4320)。
+
+```dotenv
+PORT=4320
+PG_LOCAL_PORT=55440
+# 使用已创建的专用数据库时，取消下一行注释并替换连接信息
+# DATABASE_URL=postgresql://sunward:YOUR_PASSWORD@127.0.0.1:5432/sunward
+```
+
+</details>
+
+### Docker Compose 部署
+
+先启动 Docker Desktop 或 Docker Engine，确认 `docker compose version` 和 `docker info` 能正常执行。此方式无需在宿主机安装 Node.js 或 PostgreSQL。
+
+```bash
+bash deploy-docker.sh
+```
+
+脚本会自动生成 `.env`，构建并在后台启动 Web、应用和 PostgreSQL 三个容器。应用容器同时运行 API 和定时任务。默认仅本机可访问。服务器请按 [ECS 部署指南](DEPLOY.md) 配置 SSH 隧道或 HTTPS，公开访问前请注意默认允许访客注册。
+
+| 操作 | 命令 |
+| --- | --- |
+| 查看状态或日志 | `docker compose ps` 或 `docker compose logs --tail=80` |
+| 停止并保留数据 | `docker compose stop` |
+| 再次启动 | `docker compose start` |
+| 备份数据库 | `bash scripts/backup.sh`，另请妥善备份 `.env` |
+| 更新后重新构建 | `bash deploy-docker.sh` |
+
+### 常见问题
+
+- **遇到“缺少 docker”**　不使用容器时直接执行 `zsh deploy-local.sh` 或 `bash deploy-local.sh`。请整行执行，末尾不用加反斜杠 `\`。
+- **原命令还能用吗？**　`bash deploy.sh` 和 `zsh deploy.sh` 会优先识别已有部署。新目录有 Docker 命令时选 Compose，否则选本机。两套配置并存时，请用 `--local` 或 `--docker` 明确选择。`--domain` 和 `--private` 仍走 Docker。
+- **端口被占用**　先确认原服务是否已在运行。两套部署默认都使用 `4317`。本机模式可在 `.env.local` 修改 `PORT`，Docker 模式可在 `.env` 修改 `SUNWARD_PORT`。
+- **检查服务是否正常**　打开 [健康检查](http://127.0.0.1:4317/api/health)，`api` 和 `worker` 都为 `true` 表示 API 与定时任务正常。
+- **切换后看不到原数据**　内置数据库在 `.local/postgres`，Docker 使用 `sunward_data` 卷，二者独立且不会自动同步。请重新启动原部署或按[部署指南第 08 节](DEPLOY.md)迁移。请保留 `.local/`、`.env` 和数据卷，避免执行 `docker compose down -v`。
 
 ## AI 和数据
 
