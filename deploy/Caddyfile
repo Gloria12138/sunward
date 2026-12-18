@@ -1,0 +1,33 @@
+{
+  admin off
+}
+
+{$SUNWARD_SITE} {
+  encode zstd gzip
+  header {
+    X-Content-Type-Options nosniff
+    X-Frame-Options DENY
+    Referrer-Policy no-referrer
+    -Server
+  }
+  @ocrWorker path /assets/ocr/worker.min.js
+  @otherPaths not path /assets/ocr/worker.min.js
+  header @ocrWorker Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; frame-ancestors 'none'; base-uri 'none'"
+  header @otherPaths Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' https://open.bigmodel.cn https://spark-api-open.xf-yun.com https://api.siliconflow.cn https://tokenhub.tencentmaas.com https://api.hunyuan.cloud.tencent.com https://api-inference.modelscope.cn https://dashscope.aliyuncs.com https://api.deepseek.com https://ark.cn-beijing.volces.com https://api.moonshot.cn https://qianfan.baidubce.com https://api.minimax.cn https://api.stepfun.com https://api.xiaomimimo.com https://api.baichuan-ai.com https://api.lingyiwanwu.com https://api.360.cn https://api.modelarts-maas.com https://api.lkeap.cloud.tencent.com; frame-ancestors 'none'; base-uri 'none'"
+  handle /api/* {
+    reverse_proxy app:4317 {
+      header_up X-Real-IP {remote_host}
+    }
+  }
+  handle {
+    root * /srv
+    header Cache-Control "no-cache"
+    file_server
+  }
+}
+
+:8090 {
+  bind 127.0.0.1
+  root * /srv
+  file_server
+}

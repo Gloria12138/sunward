@@ -1,0 +1,267 @@
+.themePicker {
+  display: grid;
+  gap: 6px;
+}
+.themePicker legend {
+  margin-bottom: 8px;
+  font-weight: 550;
+}
+.themePicker > div {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 9px;
+}
+.themePicker .sample {
+  padding: 6px 6px 9px;
+  text-align: center;
+  border: 1px solid var(--line);
+  background: white;
+  border-radius: 12px;
+  font-size: 13px;
+}
+.themePicker .sample[aria-pressed='true'] {
+  outline: 2px solid var(--jade);
+  outline-offset: -2px;
+}
+.sample > span {
+  height: 56px;
+  padding: 9px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  background: color-mix(in srgb, currentColor 10%, white);
+  border-radius: 7px;
+  margin-bottom: 6px;
+}
+.sample i {
+  background: white;
+  border-radius: 4px;
+  box-shadow: 0 1px 3px #0001;
+  height: 23px;
+}
+.sample b {
+  background: currentColor;
+  border-radius: 4px;
+}
+.sample strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #344355;
+}
+.sample strong svg {
+  width: 13px;
+  color: var(--jade);
+}
+.sample small {
+  font-size: 11px;
+  display: block;
+  line-height: 1.5;
+  color: #627183;
+}
+.sample.coast b,
+.sample.iris b {
+  border-radius: 20px;
+}
+.sample.apricot i,
+.sample.apricot b {
+  border-radius: 1px;
+  box-shadow: 1px 1px currentColor;
+}
+.sample.iris i {
+  border-radius: 9px;
+}
+@media (max-width: 500px) {
+  .themePicker > div {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+:root[data-theme='coast'] {
+  --ink: #1a3659;
+  --sub: #506988;
+  --hint: #617c9d;
+  --jade: #245d9d;
+  --tint: #e3efff;
+  --canvas: #eff5fb;
+  --rail: #f9fcff;
+  --line: #d8e4f2;
+  --button: #275fa6;
+  --gold: #ab691c;
+  --radius: 12px;
+  --surfaceRadius: 14px;
+  --controlRadius: 24px;
+  --shadow: 0 4px 14px #194f930b;
+  --treeSky: #cde7ff;
+  --treeBase: #f6faff;
+}
+:root[data-theme='apricot'] {
+  --ink: #493326;
+  --sub: #765c4e;
+  --hint: #886c5a;
+  --jade: #934621;
+  --tint: #f9e6d0;
+  --canvas: #f7f1e7;
+  --rail: #fff9ef;
+  --paper: #fffdf7;
+  --line: #e7d5bd;
+  --button: #95441d;
+  --gold: #a25c23;
+  --radius: 6px;
+  --surfaceRadius: 7px;
+  --controlRadius: 6px;
+  --shadow: 0 3px 0 #67402310;
+  --treeSky: #f4e1ba;
+  --treeBase: #fff8e6;
+}
+:root[data-theme='iris'] {
+  --ink: #36294e;
+  --sub: #655679;
+  --hint: #796b90;
+  --jade: #72469b;
+  --tint: #f0e6fc;
+  --canvas: #f6f3fc;
+  --rail: #fefcff;
+  --paper: #fff;
+  --line: #e6ddf2;
+  --button: #7649a2;
+  --gold: #a95962;
+  --radius: 18px;
+  --surfaceRadius: 26px;
+  --controlRadius: 17px;
+  --shadow: 0 8px 26px #5728890e;
+  --treeSky: #e6deff;
+  --treeBase: #fff0ee;
+}
+:root[data-theme]:not([data-theme='jade']) {
+  &
+    :is(
+      .blockCard,
+      .hero,
+      .toolQuote,
+      .storyRow,
+      .notePaper,
+      .goalBoard,
+      .jobCard,
+      .weekSummary,
+      .gameCard,
+      .planCard,
+      .growthBanner
+    ) {
+    border-radius: var(--surfaceRadius);
+    box-shadow: var(--shadow);
+  }
+  & :is(.goalBoard, .jobCard, .storyRow, .weekSummary, .panel, .slip, .gameCard, .planCard) {
+    background-color: var(--paper);
+    border-color: var(--line);
+  }
+  & .blockCard:not(.serviceHead, .boxIdea) {
+    background-color: var(--paper);
+  }
+  &
+    :is(
+      .btn:not(.iconBtn),
+      .navItem,
+      .filterRow button,
+      .serviceHead a,
+      .toolIcon,
+      .interestPicker button,
+      .serviceTabs button
+    ) {
+    border-radius: var(--controlRadius);
+  }
+  & .homeTree {
+    background: linear-gradient(155deg, var(--treeSky), var(--treeBase));
+  }
+  & .treeLabel {
+    color: var(--jade);
+  }
+  & .lane:not(.over) {
+    background: color-mix(in srgb, var(--canvas) 75%, white);
+    border-radius: var(--radius);
+  }
+  & .slip {
+    border-radius: var(--radius);
+  }
+  & .goalBoard.selectedGoal,
+  & .toolCard:hover {
+    border-color: var(--jade);
+  }
+  & .toolIcon {
+    background: var(--tint);
+    color: var(--jade);
+  }
+  & .toolCard small {
+    color: var(--jade);
+  }
+  & .pinTool[aria-pressed='true'],
+  & .pinTool:hover {
+    color: var(--jade);
+    background: var(--tint);
+  }
+  & .demoNote button,
+  & .metrics b {
+    color: var(--jade);
+  }
+}
+:root[data-theme='coast'] {
+  & .primary {
+    background: linear-gradient(115deg, #215caa, #226e99);
+    box-shadow: 0 3px 8px #16417724;
+  }
+  & .navItem.active {
+    box-shadow: inset 3px 0 var(--jade);
+  }
+  & .brand img {
+    filter: hue-rotate(59deg);
+  }
+  & .toolCard,
+  & .todayCard {
+    border-top: 3px solid #aacbea;
+  }
+}
+:root[data-theme='apricot'] {
+  & .brand img {
+    filter: hue-rotate(230deg);
+  }
+  & .primary {
+    box-shadow: 0 3px 0 #67280b;
+  }
+  & .outlineBtn {
+    box-shadow: 0 2px 0 #dac8b3;
+  }
+  & .toolCard,
+  & .homeStack > .blockCard {
+    border-top: 2px solid #c99467;
+  }
+  & .workspace :is(h1, h2) {
+    font-family: 'Songti SC', 'STSong', serif;
+    font-weight: 700;
+    letter-spacing: 0;
+  }
+  & .navItem.active {
+    border-left: 3px solid var(--jade);
+  }
+}
+:root[data-theme='iris'] {
+  & .brand img {
+    filter: hue-rotate(124deg);
+  }
+  & .primary {
+    background: linear-gradient(120deg, #67419b, #955385);
+    box-shadow: 0 4px 10px #71409724;
+  }
+  & .toolCard:nth-child(1) {
+    background-image: radial-gradient(ellipse at 0 0, #f5edff, transparent 56%);
+  }
+  & .navItem.active {
+    color: white;
+    background: var(--jade);
+  }
+  & .pinnedRow:has(.active) .pinTool {
+    color: white;
+    background: transparent;
+  }
+  & .homeTree {
+    background: linear-gradient(145deg, #e7e5ff, #ffe8ef);
+  }
+}

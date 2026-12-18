@@ -1,0 +1,331 @@
+.toolSlot,
+.pinnedRow {
+  position: relative;
+  min-width: 0;
+}
+.toolSlot .toolCard {
+  width: 100%;
+  height: 100%;
+}
+.toolSlot .pinTool,
+.pinnedRow .pinTool {
+  position: absolute;
+  right: 16px;
+  top: 16px;
+  color: var(--hint);
+  border-radius: 10px;
+}
+.pinTool svg {
+  transform: rotate(32deg);
+  width: 17px;
+  height: 17px;
+}
+.pinTool[aria-pressed='true'],
+.pinTool:hover {
+  color: var(--jade);
+  background: var(--tint);
+}
+.pinTool[aria-pressed='true'] svg {
+  transform: none;
+}
+.pinnedRow .navItem {
+  padding-right: 39px;
+  margin: 0;
+  gap: 10px;
+}
+.pinnedRow {
+  margin-bottom: 4px;
+}
+.pinnedRow .pinTool {
+  right: 3px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: transparent;
+}
+.pinnedRow .pinTool svg {
+  width: 14px;
+}
+.pinnedRow .pinTool:hover {
+  background: white;
+}
+@media (max-width: 760px) {
+  .toolSlot .toolCard {
+    padding-right: 46px;
+  }
+  .toolSlot .pinTool {
+    right: 7px;
+    top: 9px;
+  }
+}
+
+.completeGoal:hover {
+  color: var(--jade);
+  background: var(--tint);
+}
+.finishSummary {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 8px;
+  padding: 24px 12px;
+  background: var(--tint);
+  border-radius: 18px;
+  color: var(--jade);
+  overflow-wrap: anywhere;
+}
+.finishSummary svg {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: var(--jade);
+  color: white;
+  padding: 10px;
+}
+.finishSummary h2 {
+  font-size: 18px;
+}
+.finishSummary p:empty {
+  display: none;
+}
+.finishSummary + p,
+.jdImport > p,
+.jobService p {
+  line-height: 1.75;
+  color: var(--sub);
+  font-size: 14px;
+}
+header .jdAction {
+  color: var(--jade);
+}
+.jobCard > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.jobEvents {
+  border-top: 1px solid var(--line);
+  padding-top: 9px;
+  gap: 7px;
+}
+.jobEvents small,
+.jobSchedule {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  color: var(--sub);
+}
+.jobEvents time {
+  font-size: 12px;
+}
+.jobSchedule {
+  display: grid;
+  gap: 6px;
+}
+.jobSchedule > span:not(.editRound) {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+}
+.jobSchedule > span > b {
+  min-width: 32px;
+  font-weight: 570;
+}
+.jobSchedule time {
+  display: block;
+}
+.jobSchedule .waiting {
+  color: var(--accent);
+  font-weight: 550;
+}
+.jobSchedule .editRound {
+  color: var(--jade);
+  gap: 5px;
+  margin: 2px 0;
+}
+.jobSchedule:hover .editRound {
+  text-decoration: underline;
+}
+.editRound svg {
+  width: 14px;
+  height: 14px;
+}
+.jobSchedule small {
+  display: block;
+  color: var(--hint);
+}
+.roundEditor,
+.jobService,
+.jobMore {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.roundEditor > div:first-child strong {
+  font-size: 15px;
+  gap: 6px;
+}
+.roundEditor > div:first-child svg {
+  width: 18px;
+  color: var(--jade);
+}
+.roundTabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.roundTabs button {
+  font-weight: 540;
+  font-size: 14px;
+  text-align: center;
+  line-height: 1.45;
+  padding: 8px 0;
+  border: 1px solid transparent;
+  background: var(--canvas);
+  border-radius: 9px;
+}
+.roundTabs button:hover {
+  border-color: var(--line);
+}
+.roundTabs button[aria-pressed='true'] {
+  background: var(--tint);
+  color: var(--jade);
+  border-color: #99cbbc;
+}
+.roundTabs button small {
+  display: block;
+  font-size: 11px;
+  margin-top: 2px;
+  color: inherit;
+  opacity: 0.82;
+}
+.roundEditor .clearRound {
+  font-size: 12px;
+  justify-self: start;
+  color: var(--sub);
+}
+.roundEditor .clearRound:hover {
+  color: #bc403a;
+}
+.jobMore {
+  display: block;
+}
+.jobMore summary {
+  font-weight: 560;
+  font-size: 14px;
+  cursor: pointer;
+  color: var(--jade);
+}
+.jobMore > div {
+  display: grid;
+  gap: 13px;
+  margin-top: 14px;
+}
+.jdDrop {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  border: 1px dashed #9dc5b8;
+  padding: 23px 10px;
+  background: #f5faf8;
+  border-radius: 13px;
+  color: var(--jade);
+  font-size: 14px;
+  text-align: center;
+}
+.jdDrop svg {
+  width: 26px;
+  height: 26px;
+  margin-bottom: 3px;
+}
+.jdDrop:hover {
+  background: var(--tint);
+}
+.jdPhotos {
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.jdPhotos > div {
+  position: relative;
+}
+.jdPhotos img {
+  width: 85px;
+  height: 102px;
+  object-fit: cover;
+  object-position: top;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+.jdPhotos button {
+  position: absolute;
+  right: 3px;
+  top: 3px;
+  background: #fff;
+  min-width: 26px;
+  min-height: 26px;
+  width: 26px;
+  height: 26px;
+  box-shadow: 0 1px 4px #132d2750;
+}
+.jobService {
+  gap: 8px;
+  font-size: 13px;
+}
+.jobService p {
+  font-size: 13px;
+}
+.jobService strong {
+  overflow-wrap: anywhere;
+}
+.jobService .aiConfigLink {
+  font-size: 13px;
+}
+.two > .field,
+.roundEditor input,
+.roundEditor select {
+  min-width: 0;
+}
+@media (max-width: 535px) {
+  header:has(.jdAction) .spacer {
+    display: none;
+  }
+  header:has(.jdAction) h1 {
+    flex-basis: calc(100% - 112px);
+  }
+  header:has(.jdAction) {
+    row-gap: 10px;
+    padding-bottom: 14px;
+  }
+  header:has(.jdAction) .btn.md {
+    flex: 1 1 40%;
+  }
+  .roundEditor,
+  .jobMore,
+  .jobService {
+    padding: 12px;
+  }
+  .roundEditor .two {
+    gap: 9px;
+    grid-template-columns: minmax(0, 1.24fr) minmax(0, 1fr);
+  }
+  .roundEditor input:not([type='checkbox']),
+  .roundEditor select {
+    padding-inline: 6px;
+    font-size: 13px;
+  }
+  .roundEditor .two .field {
+    font-size: 12px;
+  }
+  .roundEditor .two input[type='date'],
+  .roundEditor .two input[type='time'] {
+    appearance: none;
+  }
+}
+@media (max-width: 380px) {
+  .roundEditor .two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .jobService .row {
+    justify-content: start;
+  }
+}

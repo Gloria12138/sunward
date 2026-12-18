@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 170" preserveAspectRatio="xMaxYMax meet" aria-hidden="true">
+<defs>
+<linearGradient id="xq-cloud" x2=".28" y2="1"><stop stop-color="#244650"/><stop offset=".72" stop-color="#605645"/></linearGradient>
+<linearGradient id="xq-fade"><stop stop-color="white" stop-opacity="0"/><stop offset=".46" stop-color="white"/></linearGradient>
+<mask id="xq-land"><rect width="440" height="170" fill="url(#xq-fade)"/></mask>
+<g id="xq-fir" fill="currentColor"><path d="M0 0L-7 20H-4L-12 37H-7L-16 54H16L7 37H12L4 20H7Z"/><rect x="-1.6" y="52" width="3.2" height="9"/></g>
+</defs>
+<g mask="url(#xq-land)">
+<rect width="440" height="170" fill="url(#xq-cloud)"/>
+<circle cx="287" cy="64" r="39" fill="#c58b4c" opacity=".57"/>
+<circle cx="287" cy="64" r="31" fill="#eba95d"/>
+<path d="M174 53h76q-4-7-16-6q-12-18-29-4q-16-3-31 10m143-19h79q-11-9-24-7q-9-15-25-4q-13-1-30 11" fill="#a7bbc4" opacity=".66"/>
+<path d="M0 102Q58 98 105 78T202 77Q235 83 258 76T309 88Q369 45 398 58T440 50V170H0Z" fill="#536e62"/>
+<path d="M0 103Q84 80 122 95T217 89Q250 78 308 104Q342 84 387 79L440 71V170H0Z" fill="#385b50"/>
+<path d="M0 125Q57 90 152 101T249 115Q329 88 440 121V170H0Z" fill="#667c4e"/>
+<path d="M115 170Q193 117 283 119T440 89V170Z" fill="#476345"/>
+<path d="M240 170Q247 150 306 142T295 122Q269 116 273 110Q278 116 308 120Q387 132 330 145T297 170" fill="#ae9164"/>
+<g transform="translate(229 80)">
+<path fill="#c8b797" d="M0 19L14 6H39V30H0Z"/><path fill="#975139" d="M-3 19L11 4H36L49 19H24L11 7L1 19Z"/><path fill="#895839" d="M7 20h6v10H7zm21 0h5v6h-5z"/><path fill="#f3c58b" d="M21 19h24v11H21Z"/><path fill="#8d6550" d="M28 21h6v6h-6z"/></g>
+<g style="color:#325340"><use href="#xq-fir" transform="translate(210 70) scale(.76)"/><use href="#xq-fir" transform="translate(195 86) scale(.52)"/><use href="#xq-fir" transform="translate(366 64) scale(.85)"/><use href="#xq-fir" transform="translate(348 81) scale(.61)"/></g>
+<path fill="#274d39" d="M0 115Q126 105 241 170H0ZM317 170Q363 125 440 120V170Z"/>
+<g style="color:#1e4133"><use href="#xq-fir" transform="translate(396 38) scale(1.58)"/><use href="#xq-fir" transform="translate(426 67) scale(1.06)"/><use href="#xq-fir" transform="translate(369 94) scale(.89)"/></g>
+<g fill="none" stroke="#97ae94" stroke-width="1.5" stroke-linecap="round"><path d="M177 29q6 0 10 5q3-6 9-7m-31 15q5-1 8 3q2-5 7-5m26-18q4-1 7 2q2-4 7-4"/></g>
+<g fill="#ffeabc"><circle cx="193" cy="158" r="1.8"/><circle cx="179" cy="153" r="1.3"/><circle cx="386" cy="151" r="1.4"/><circle cx="394" cy="159" r="2"/><circle cx="407" cy="152" r="1.5"/><circle cx="375" cy="146" r="1"/></g>
+</g>
+</svg>

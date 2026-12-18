@@ -1,0 +1,12 @@
+Sunward (向晴)
+Copyright 2026 Sunward contributors
+
+The project code is licensed under Apache-2.0 unless otherwise noted.
+The games in client/games retain their MIT license (client/games/LICENSE).
+
+The resume workflow adapts ideas and instructions from
+coinluu/resume-jd-optimizer-cn and Chasen-Liao/resume-skills.
+Their original MIT notices are included in public/studio/.
+The modified Noto Sans SC font is distributed under the SIL Open Font License
+1.1. See public/studio/OFL.txt and public/studio/NOTICE.txt for attribution,
+modifications and additional third-party notices.

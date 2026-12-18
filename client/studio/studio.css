@@ -1,0 +1,608 @@
+.studio {
+  --cvShadow: 0 2px 5px #18363307;
+  display: grid;
+  gap: 18px;
+  padding-bottom: 22px;
+}
+.cvTop,
+.cvInfo,
+.cvRow,
+.cvHeading,
+.cvPartHead,
+.cvTools,
+.cvThemes,
+.cvAdd,
+.cvOpen,
+.cvSideLinks,
+.cvSideLinks button,
+.cvPrivacy strong,
+.cvMobile {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cvTop,
+.cvInfo,
+.cvSideLinks,
+.cvMobile {
+  justify-content: space-between;
+}
+.cvTop,
+.cvCard,
+.cvLeft {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--cvShadow);
+}
+.cvTop {
+  padding: 12px 14px;
+  flex-wrap: wrap;
+}
+.cvTop .btn,
+.cvSide .btn {
+  font-size: 13.5px;
+}
+.cvTop .cvFiles {
+  background: var(--tint);
+  color: var(--jade);
+  border-color: transparent;
+}
+.cvFiles span {
+  opacity: 0.7;
+  font-variant-numeric: tabular-nums;
+}
+.cvFiles svg:last-child {
+  width: 14px;
+}
+.cvLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(282px, 23vw, 365px);
+  gap: 18px;
+  align-items: start;
+}
+.cvLeft {
+  overflow: hidden;
+}
+.cvInfo {
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--line);
+  gap: 12px;
+}
+.cvInfo > div:first-child {
+  flex: 1;
+}
+.cvInfo input:not([type]) {
+  font-size: 16px;
+  font-weight: 640;
+  padding: 0 2px;
+  min-height: 26px;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+}
+.cvInfo small,
+.cvBook small,
+.cvChoices small {
+  color: var(--hint);
+  font-size: 12px;
+  line-height: 1.6;
+  display: block;
+  overflow-wrap: anywhere;
+}
+.cvThemes {
+  gap: 8px;
+  border-left: 1px solid var(--line);
+  padding: 4px 3px 4px 16px;
+}
+.cvThemes button {
+  border-radius: 50%;
+  width: 21px;
+  height: 21px;
+  color: #fff;
+  display: grid;
+  place-items: center;
+}
+.cvThemes button[aria-pressed='true'] {
+  box-shadow:
+    0 0 0 2px var(--paper),
+    0 0 0 3.5px var(--line);
+}
+.cvThemes svg {
+  width: 13px;
+  height: 13px;
+}
+.cvPaper {
+  --ink: #202934;
+  --paper: white;
+  --hint: #657388;
+  --line: #d9e1e7;
+  background: white;
+  color: #202934;
+  padding: clamp(18px, 3vw, 55px) clamp(18px, 3.15vw, 60px) 30px;
+}
+.cvPaper input:not([type]),
+.cvPaper textarea {
+  display: block;
+  min-height: 0;
+  background: transparent;
+  color: inherit;
+  border-radius: 5px;
+  padding: 4px 6px;
+  border: 0;
+  width: 100%;
+  font-size: 14px;
+  resize: none;
+  overflow: hidden;
+  line-height: 1.8;
+}
+.cvPaper input::placeholder,
+.cvPaper textarea::placeholder {
+  color: #85929b;
+  font-weight: 400;
+}
+.cvPaper input:not([type]):hover,
+.cvPaper textarea:hover,
+.cvPaper input:not([type]):focus,
+.cvPaper textarea:focus {
+  background: #f5f8fa;
+}
+.cvPaper input:not([type]):focus,
+.cvPaper textarea:focus {
+  outline-color: color-mix(in srgb, var(--accent) 24%, transparent);
+}
+.cvPaper input.cvPerson:not([type]) {
+  font-size: 28px;
+  color: var(--accent);
+  font-weight: 690;
+  line-height: 1.25;
+}
+.cvContact textarea {
+  color: #4e5c6a;
+  font-size: 13px;
+}
+.cvPart {
+  margin-top: 18px;
+}
+.cvPartHead {
+  border-bottom: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
+  padding-bottom: 3px;
+  margin-bottom: 5px;
+}
+.cvStyle2 .cvPartHead {
+  border-bottom: 0;
+}
+.cvPartHead input:not([type]) {
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--accent);
+  font-weight: 650;
+}
+.cvTools {
+  flex: none;
+  gap: 1px;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.cvPart:hover .cvTools,
+.cvPart:focus-within .cvTools {
+  opacity: 1;
+}
+.cvTools .btn.iconBtn {
+  width: 26px;
+  height: 26px;
+  min-height: 26px;
+  color: #637688;
+  padding: 4px;
+}
+.cvTools .btn svg {
+  width: 14px;
+  height: 14px;
+}
+.cvAdd {
+  border: 1px dashed #cbd6d6;
+  padding: 8px 12px;
+  justify-content: center;
+  width: 100%;
+  margin-top: 22px;
+  color: var(--accent);
+  border-radius: 8px;
+  font-size: 13px;
+}
+.cvAdd:hover {
+  background: #f6f9fa;
+}
+.cvAdd svg,
+.cvSideLinks svg {
+  width: 16px;
+}
+.cvSide {
+  display: grid;
+  gap: 14px;
+  scroll-margin-top: 16px;
+}
+.cvCard {
+  padding: 19px;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+.cvHeading {
+  color: var(--jade);
+  gap: 10px;
+}
+.cvHeading svg {
+  width: 19px;
+  height: 19px;
+  flex: none;
+}
+.cvHeading h2,
+.cvHeading strong {
+  font-size: 16px;
+  font-weight: 660;
+  color: var(--ink);
+}
+.cvHeading + .cvNote {
+  margin-top: -6px;
+}
+.cvNote,
+.cvPrivacy p,
+.cvSideLinks button,
+.cvBook p {
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--sub);
+  overflow-wrap: anywhere;
+}
+.cvField {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 550;
+  display: grid;
+  gap: 7px;
+}
+.cvField textarea,
+.cvField select,
+.cvSide textarea {
+  font-size: 13px;
+  line-height: 1.65;
+  font-weight: 400;
+}
+.cvSide textarea {
+  min-height: 108px;
+}
+.cvSourceBtn {
+  width: 100%;
+  text-align: left;
+}
+.cvSourceBtn:hover {
+  border-color: var(--jade);
+}
+.cvSourceBtn .cvHeading svg:last-child {
+  margin-left: auto;
+}
+.cvSideLinks {
+  padding: 0 10px;
+  gap: 4px;
+}
+.cvSideLinks button {
+  gap: 5px;
+}
+.cvSideLinks button:hover {
+  color: var(--jade);
+}
+.cvWarn {
+  font-size: 13px;
+  color: #884021;
+  background: #fff4e9;
+  padding: 10px 14px;
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.cvMobile {
+  display: none;
+}
+.panel.cvPanel {
+  width: min(510px, 100vw);
+}
+.panel.cvPreview {
+  width: min(830px, 100vw);
+}
+.cvExportBar {
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--line);
+}
+.cvPreview .panelContent {
+  background: var(--canvas);
+}
+.cvPreview canvas {
+  width: 100%;
+  height: auto;
+  box-shadow: 0 2px 8px #11292813;
+}
+.cvDrop {
+  background: var(--tint);
+  border: 1px dashed var(--jade);
+  border-radius: 12px;
+  padding: 32px 12px;
+  display: grid;
+  justify-items: center;
+  gap: 9px;
+  color: var(--jade);
+  position: relative;
+  cursor: pointer;
+}
+.cvDrop input[type='file'] {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.cvDrop:focus-within {
+  outline: 2px solid var(--jade);
+  outline-offset: 3px;
+}
+.cvDrop span {
+  font-size: 12px;
+  text-align: center;
+  line-height: 1.8;
+  color: var(--sub);
+}
+.cvDrop svg {
+  width: 30px;
+  height: 30px;
+}
+.cvChoices,
+.cvPair,
+.cvBook,
+.cvFoot,
+.cvPrivacy {
+  display: grid;
+  gap: 10px;
+}
+.cvChoices label,
+.cvPair,
+.cvBook,
+.cvPrivacy {
+  border: 1px solid var(--line);
+  padding: 14px;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.cvChoices label {
+  cursor: pointer;
+  display: flex;
+  gap: 12px;
+  align-items: start;
+  white-space: pre-wrap;
+  font-size: 13px;
+  line-height: 1.75;
+}
+.cvChoices strong {
+  display: block;
+  font-size: 14px;
+}
+.cvChoices label:has(:checked),
+.cvBook.active,
+.cvPair:has(:checked),
+.cvPrivacy {
+  background: var(--tint);
+  border-color: color-mix(in srgb, var(--jade) 25%, transparent);
+}
+.cvChoices input:is([type='radio'], [type='checkbox']),
+.cvPair input[type='checkbox'] {
+  accent-color: var(--jade);
+  flex: none;
+  min-height: 0;
+  width: 17px;
+  height: 17px;
+  margin-top: 3px;
+}
+.cvPrivacy strong,
+.cvPair .cvAfter,
+.cvOpen svg {
+  color: var(--jade);
+}
+.cvPair small {
+  color: var(--hint);
+}
+.cvPair p {
+  white-space: pre-wrap;
+}
+.cvPair span {
+  cursor: pointer;
+  font-size: 13px;
+}
+.cvPrivacy svg {
+  width: 18px;
+}
+.cvFoot {
+  padding: 14px 22px 18px;
+  border-top: 1px solid var(--line);
+}
+.cvOpen {
+  flex: 1;
+  text-align: left;
+  font-size: 14px;
+  gap: 12px;
+}
+.cvOpen b {
+  font-weight: 610;
+}
+.cvBook b {
+  display: block;
+}
+@media (hover: none) {
+  .cvTools {
+    opacity: 1;
+  }
+}
+@media (min-width: 1100px) and (min-height: 795px) {
+  .cvSide {
+    position: sticky;
+    top: 18px;
+  }
+}
+@media (max-width: 1130px) {
+  .cvTop {
+    padding: 10px;
+  }
+  .cvTop .btn {
+    padding-inline: 9px;
+  }
+  .cvLayout {
+    gap: 12px;
+    grid-template-columns: minmax(0, 1fr) 264px;
+  }
+  .cvCard {
+    padding: 15px;
+  }
+  .cvPaper {
+    padding: 22px;
+  }
+  .cvInfo {
+    padding: 12px;
+  }
+  .cvRow {
+    gap: 5px;
+  }
+}
+@media (max-width: 930px) {
+  .cvLayout {
+    display: flex;
+    flex-direction: column;
+  }
+  .cvLeft,
+  .cvSide {
+    width: 100%;
+  }
+  .cvMobile {
+    display: flex;
+  }
+  .cvMobile .btn:first-child {
+    max-width: 62%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .cvSide {
+    scroll-margin-top: 75px;
+  }
+}
+@media (max-width: 680px) {
+  .studio {
+    gap: 12px;
+  }
+  .cvTop {
+    flex-direction: column;
+    padding: 8px 10px 12px;
+  }
+  .cvTop .cvRow,
+  .cvMobile {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .cvTop .cvRow + .cvRow .btn {
+    flex: 1;
+  }
+  .cvTop .btn,
+  .cvMobile .btn {
+    font-size: 12.5px;
+    padding-inline: 8px;
+    gap: 5px;
+    white-space: normal;
+  }
+  .cvTop .btn svg,
+  .cvMobile .btn svg {
+    width: 15px;
+  }
+  .cvPaper {
+    padding: 18px 12px;
+  }
+  .cvPart {
+    margin-top: 13px;
+  }
+  .cvTools {
+    opacity: 1;
+  }
+  .cvPartHead input:not([type]) {
+    font-size: 15px;
+  }
+  .cvInfo {
+    flex-wrap: wrap;
+    gap: 3px;
+  }
+  .cvInfo > div:first-child {
+    min-width: 115px;
+  }
+  .cvInfo small {
+    font-size: 11px;
+  }
+  .cvThemes {
+    gap: 6px;
+    padding: 3px 2px 3px 8px;
+  }
+  .cvThemes button {
+    width: 18px;
+    height: 18px;
+  }
+  .cvExportBar {
+    padding: 10px 12px;
+    gap: 5px;
+  }
+  .cvExportBar .btn {
+    padding-inline: 9px;
+    font-size: 12.5px;
+  }
+  .cvExportBar .iconBtn {
+    width: 26px;
+  }
+  .cvFoot {
+    padding: 12px 14px;
+  }
+}
+@media (max-width: 370px) {
+  .cvTop .cvFiles span,
+  .cvTop .cvFiles svg:last-child {
+    display: none;
+  }
+  .cvTop .cvRow {
+    flex-wrap: wrap;
+  }
+  .cvTop .btn {
+    padding-inline: 6px;
+  }
+}
+.cvKeywords {
+  display: grid;
+  gap: 5px;
+}
+.cvKeywords small {
+  font-size: 12px;
+  color: var(--hint);
+}
+.cvKeywords div {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.cvKeywords span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  background: var(--canvas);
+  color: var(--sub);
+  border: 1px solid var(--line);
+  padding: 3px 7px;
+  font-size: 12px;
+  border-radius: 6px;
+}
+.cvKeywords .hit {
+  background: var(--tint);
+  color: var(--jade);
+}
+.cvKeywords svg {
+  width: 13px;
+  height: 13px;
+}

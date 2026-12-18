@@ -1,0 +1,338 @@
+import AISettingsButton from './AISettings'
+import { useState, useRef, useEffect } from 'react'
+import { ask } from './model'
+import { HttpError, useApp } from './store'
+import { type Proposal, type Draft, frequencies, preview, dateLabel } from '../shared/domain'
+import { Button, IconButton, Tag } from './ui'
+import { Schedule } from './Editors'
+import {
+  Sparkles,
+  X,
+  ArrowUp,
+  ChevronRight,
+  Pencil,
+  Trash2,
+  Check,
+  RotateCcw,
+  LoaderCircle,
+  ShieldCheck,
+} from 'lucide-react'
+const examples = [
+  '从明天起，每天晚上七点健身一小时',
+  '明天下午三点改简历 30 分钟',
+  '每天早上散步半小时，周一三五学习 Java 一小时',
+]
+const blank: Proposal = { id: '', items: [], message: '', engine: '' }
+export default function Assistant() {
+  const { chat, setChat, data, save, go, expandGoal, busy, notify } = useApp()
+  const [messages, add] = useState<string[]>([]),
+    [sentence, setText] = useState('')
+  const [proposal, propose] = useState<Proposal>(blank),
+    [thinking, think] = useState(false)
+  const [warning, warn] = useState(''),
+    [editing, edit] = useState(-1),
+    [draft, set] = useState<Draft>()
+  const [saved, mark] = useState(false)
+  const ref = useRef<HTMLTextAreaElement>(null),
+    end = useRef<HTMLDivElement>(null)
+  const ctrl = useRef<AbortController | null>(null)
+  const lastService = useRef(data.aiRevision)
+  const drafts = proposal.items
+  const goalFor = (d: Draft) =>
+    data.goals.find((g) => !g.archived && g.id === d.goal && g.category === d.category)
+  const needsGoal = drafts.some((d) => !goalFor(d))
+  useEffect(() => {
+    if (chat) {
+      if (editing < 0) ref.current?.focus()
+      end.current?.scrollIntoView({ block: 'nearest' })
+    }
+  }, [chat, proposal.id, messages.length, editing, thinking])
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => {
+      if (chat && e.key === 'Escape' && !document.querySelector('[role=dialog]')) {
+        editing >= 0 ? edit(-1) : setChat(false)
+      }
+    }
+    window.addEventListener('keydown', esc)
+    return () => window.removeEventListener('keydown', esc)
+  }, [chat, editing])
+  async function send(q: string) {
+    const text = q.trim()
+    if (!text || thinking || busy) return
+    const c = new AbortController()
+    ctrl.current = c
+    setText('')
+    think(true)
+    warn('')
+    edit(-1)
+    mark(false)
+    const history = lastService.current === data.aiRevision ? messages : []
+    lastService.current = data.aiRevision
+    add([...history, text])
+    try {
+      const answer: Proposal = await ask(
+        { text, items: drafts, history: history.slice(-6), revision: data.aiRevision },
+        data.goals,
+        c.signal,
+      )
+      if (c.signal.aborted) return
+      propose(answer)
+      add([...history, text, answer.message])
+      if (!chat) notify('助手已准备好草稿')
+    } catch (e) {
+      if (!c.signal.aborted) {
+        if (e instanceof HttpError && e.status === 429) {
+          add([...history, text, '已超出限制'])
+          propose({ ...proposal, engine: '' })
+          return
+        }
+        warn(
+          e instanceof HttpError && e.status === 409
+            ? e.message
+            : '暂时没有收到回复，原句已保留。可以重试或手动创建。',
+        )
+        setText(text)
+        add(history)
+      }
+    } finally {
+      think(false)
+    }
+  }
+  function revise(items: Draft[]) {
+    propose({ ...proposal, items })
+    edit(-1)
+    warn('')
+  }
+  async function confirmItems(allowSimilar = false) {
+    warn('')
+    try {
+      if (needsGoal) throw new Error('请为每项安排选择关联目标')
+      await save(
+        'create',
+        { items: drafts, allowSimilar },
+        '已创建 ' + drafts.length + ' 项安排',
+        undefined,
+        proposal.id,
+      )
+      const hasPlans = drafts.some((d) => d.days.length)
+      for (const draft of drafts) expandGoal(draft.goal)
+      if (hasPlans) go(1)
+      else go(0, drafts[0].goal)
+      const last = messages.slice(0, -1)
+      add([
+        ...last,
+        '已保存 ' +
+          drafts.length +
+          ' 项安排。' +
+          (hasPlans ? '在「更多功能 → 定时任务」中可以查看和暂停重复任务。' : '已加入看板。'),
+      ])
+      propose(blank)
+      mark(true)
+      setChat(false)
+    } catch (e) {
+      warn((e as Error).message)
+    }
+  }
+  function reset() {
+    ctrl.current?.abort()
+    add([])
+    setText('')
+    edit(-1)
+    propose(blank)
+    warn('')
+    think(false)
+    mark(false)
+  }
+  if (!chat) return null
+  return (
+    <>
+      <button type="button" aria-label="收起对话" className="chatBackdrop" onClick={() => setChat(false)} />
+      <aside className="chatPanel" aria-label="向晴 AI 助手">
+        <div className="panelHead">
+          <h2>
+            <Sparkles /> AI 助手
+          </h2>
+          <div className="spacer" />
+          <IconButton onClick={reset} label="新对话">
+            <RotateCcw />
+          </IconButton>
+          <IconButton onClick={() => setChat(false)} label="收起 AI 助手">
+            <X />
+          </IconButton>
+        </div>
+        {editing >= 0 && draft ? (
+          <form
+            className="sheetForm"
+            onSubmit={(e) => {
+              e.preventDefault()
+              revise(drafts.map((x, i) => (i === editing ? draft : x)))
+            }}
+          >
+            <div className="panelContent">
+              <strong>调整第 {editing + 1} 项</strong>
+              <Schedule v={draft} set={set} />
+            </div>
+            <div className="panelHead">
+              <Button onClick={() => edit(-1)}>取消</Button>
+              <Button variant="default" type="submit">
+                更新预览
+              </Button>
+            </div>
+          </form>
+        ) : (
+          <>
+            <div className="thread">
+              <div className="aiLabel">
+                <ShieldCheck />
+                <span>{data.model}</span>
+                <div className="spacer" />
+                <AISettingsButton compact />
+              </div>
+              <div className="bubble answer">
+                想安排点什么？可以一次说几件事，或跟我聊聊今天。确认之前，我会把安排留在这里。
+              </div>
+              {!messages.length && (
+                <div className="exampleList">
+                  {examples.map((x) => (
+                    <button key={x} onClick={() => send(x)}>
+                      {x}
+                      <ChevronRight />
+                    </button>
+                  ))}
+                </div>
+              )}
+              {messages.map((m, i) => (
+                <div className={'bubble ' + (i % 2 ? 'answer' : 'mine')} key={i}>
+                  {m}
+                </div>
+              ))}
+              {proposal.engine && !thinking && <div className="hint mb-2">本次处理 · {proposal.engine}</div>}
+              {thinking && (
+                <div className="row hint" role="status">
+                  <LoaderCircle className="animate-spin" />
+                  正在整理你的话…
+                </div>
+              )}
+              {!thinking &&
+                drafts.map((v, i) => (
+                  <div className="aiDraft" key={i}>
+                    <div className="row">
+                      <Tag n={v.category} />
+                      <div className="spacer" />
+                      <IconButton
+                        label="编辑这项"
+                        onClick={() => {
+                          set(v)
+                          edit(i)
+                        }}
+                      >
+                        <Pencil />
+                      </IconButton>
+                      <IconButton label="移除这项" onClick={() => revise(drafts.filter((_, k) => k !== i))}>
+                        <Trash2 />
+                      </IconButton>
+                    </div>
+                    <strong>{v.name}</strong>
+                    <div className="hint">
+                      {dateLabel(v.day)}
+                      {v.days.length ? '起' : ''} · {frequencies(v.days)} · {v.time || '时间不限'}
+                      {v.minutes ? ' · ' + v.minutes + ' 分钟' : ''}
+                    </div>
+                    <div className="hint">
+                      {goalFor(v)?.name || '请选择关联目标'} · {v.days.length ? v.generate + ' 生成 · ' : ''}
+                      {v.remind ? '站内提醒 ' + v.remind : '未设提醒'}
+                    </div>
+                    {!goalFor(v) && (
+                      <Button
+                        size="sm"
+                        className="mt-2"
+                        onClick={() => {
+                          set({ ...v, goal: '' })
+                          edit(i)
+                        }}
+                      >
+                        选择或新建目标
+                      </Button>
+                    )}
+                    {!!v.days.length && (
+                      <div className="hint">
+                        近期　
+                        {preview(v, data.today)
+                          .map((x) => x.slice(5).replace('-', '/'))
+                          .join('、') || '无'}
+                      </div>
+                    )}
+                    {v.next && <div className="aiStep">第一步　{v.next}</div>}
+                  </div>
+                ))}
+              {warning && (
+                <div className="warning" role="alert">
+                  {warning}
+                </div>
+              )}
+              {saved && (
+                <Button size="sm" onClick={() => setChat(false)}>
+                  查看安排
+                </Button>
+              )}
+              <div ref={end} />
+            </div>
+            <div className="composer">
+              {!thinking && !!drafts.length && (
+                <div className="row between">
+                  <Button variant="ghost" size="sm" onClick={() => revise([])}>
+                    放弃草稿
+                  </Button>
+                  <Button
+                    busy={busy}
+                    disabled={needsGoal}
+                    variant="default"
+                    onClick={() => confirmItems(warning.startsWith('已有相似安排'))}
+                  >
+                    <Check />
+                    {warning.startsWith('已有相似安排') ? '仍然创建' : '确认创建 ' + drafts.length + ' 项'}
+                  </Button>
+                </div>
+              )}
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  send(sentence)
+                }}
+              >
+                <textarea
+                  ref={ref}
+                  rows={2}
+                  maxLength={1000}
+                  placeholder={drafts.length ? '继续调整，例如“健身改成周一三五”' : '告诉我想做的事…'}
+                  value={sentence}
+                  onChange={(e) => setText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                      e.preventDefault()
+                      send(sentence)
+                    }
+                  }}
+                />
+                <IconButton
+                  variant="default"
+                  disabled={!sentence.trim() || thinking}
+                  type="submit"
+                  label="发送"
+                >
+                  <ArrowUp />
+                </IconButton>
+              </form>
+              <small>
+                请核对日期与时间。
+                {data.model !== '本地规则'
+                  ? '消息与待确认任务名称会发给所选服务。'
+                  : '当前使用本地规则，不调用外部模型。'}
+              </small>
+            </div>
+          </>
+        )}
+      </aside>
+    </>
+  )
+}

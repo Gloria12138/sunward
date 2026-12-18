@@ -1,0 +1,10 @@
+services:
+  web:
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      SUNWARD_SITE: ${SUNWARD_DOMAIN:?Set a DNS name for HTTPS}
+  app:
+    environment:
+      PUBLIC_HOST: ${SUNWARD_DOMAIN:?Set a DNS name for HTTPS}

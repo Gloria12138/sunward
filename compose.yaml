@@ -1,0 +1,87 @@
+x-defaults: &defaults
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: "8m"
+      max-file: "3"
+
+services:
+  database:
+    <<: *defaults
+    image: postgres:17-alpine
+    mem_limit: 1g
+    cpus: "0.70"
+    shm_size: 128mb
+    command: ["postgres", "-c", "shared_buffers=128MB", "-c", "max_connections=40", "-c", "work_mem=4MB"]
+    environment:
+      POSTGRES_USER: sunward
+      POSTGRES_DB: sunward
+      POSTGRES_PASSWORD: ${PG_SECRET:?Run bash deploy.sh first}
+    volumes:
+      - data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U sunward -d sunward"]
+      interval: 4s
+      timeout: 3s
+      retries: 25
+    stop_grace_period: 45s
+
+  app:
+    <<: *defaults
+    build:
+      context: .
+      target: backend
+    init: true
+    depends_on:
+      database:
+        condition: service_healthy
+    mem_limit: 1g
+    cpus: "1.00"
+    read_only: true
+    tmpfs:
+      - /tmp:size=128m,mode=1777
+    environment:
+      NODE_OPTIONS: --max-old-space-size=320
+      DATABASE_URL: postgresql://sunward:${PG_SECRET:?missing PG_SECRET}@database:5432/sunward
+      SUNWARD_PASSWORD: ${SUNWARD_PASSWORD:?missing SUNWARD_PASSWORD}
+      SUNWARD_PROXY: "1"
+      LOCAL_MODEL_URL: ${LOCAL_MODEL_URL:-}
+      LOCAL_MODEL_NAME: ${LOCAL_MODEL_NAME:-}
+      LOCAL_MODEL_RPM: ${LOCAL_MODEL_RPM:-5}
+      LOCAL_MODEL_DAILY: ${LOCAL_MODEL_DAILY:-50}
+      PUBLIC_HOST: ${SUNWARD_DOMAIN:-}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4317/api/health').then(r=>r.json()).then(x=>process.exit(x.api&&x.worker?0:1)).catch(()=>process.exit(1))"]
+      start_period: 12s
+      interval: 15s
+      timeout: 6s
+      retries: 5
+
+  web:
+    <<: *defaults
+    build:
+      context: .
+      target: frontend
+    depends_on:
+      app:
+        condition: service_healthy
+    mem_limit: 256m
+    cpus: "0.30"
+    environment:
+      GOMEMLIMIT: 160MiB
+      SUNWARD_SITE: ${SUNWARD_DOMAIN:-:80}
+    ports:
+      - "127.0.0.1:${SUNWARD_PORT:-4317}:80"
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8090/index.html | grep -q 'id=\"root\"'"]
+      interval: 10s
+      timeout: 4s
+      retries: 5
+volumes:
+  data:
+  caddy_data:
+  caddy_config:

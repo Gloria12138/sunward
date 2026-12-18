@@ -1,0 +1,7 @@
+allowBuilds:
+  '@embedded-postgres/darwin-arm64': true
+  esbuild: true
+  '@tailwindcss/oxide': false
+  lightningcss: false
+  tesseract.js: false
+minimumReleaseAge: 1440
