@@ -101,20 +101,22 @@
 
 本版固定使用北京时间 Asia/Shanghai，工作日指周一到周五。默认每天 00:00 生成，计划开始时刻单独设置，站内提醒需要打开页面并处于前台。Worker 每 10 秒检查一次到期规则。打开看板也会补检查。电脑关机、休眠或服务停止期间无法执行，恢复时只补当天的卡片。修改后续安排不会改动已生成的卡片。已完成任务归于实际完成日，没有完成时间的旧记录和未完成的任务按计划日归档。独立的阶段进展按记录日归档，专注按保存日归档。
 
-「AI 助手 → 配置 API Key」或「空间设置 → 对话助手与 API Key」可以选择服务。面板会显示文字对话与截图识别分别使用的模型。两者直连同一服务时共用一把 API Key。没有密钥或没有可用的识图模型时，使用浏览器本地文字识别（OCR），图片不上传。
+「AI 助手 → 配置 API Key」或「空间设置 → 对话助手与 API Key」可以选择服务。面板会显示文字对话与截图识别分别使用的模型。两者直连同一服务时共用一把 API Key。没有可用的识图模型时，使用浏览器本地文字识别（OCR），图片不上传。
 
 - 在密钥框旁点「获取 API Key」可在新标签页打开所选平台的官方控制台。讯飞和魔搭分别显示「获取 APIPassword」和「获取 Access Token」。登录后自行开通服务、申请凭据，再粘贴回向晴。跳转地址不包含向晴的账号或密钥。
 - 选中免费或含试用额度的型号时，面板显示领取条件、使用限制和官方说明。第三方余额、有效期和后付费状态请在平台核对。[腾讯云 TokenHub](https://cloud.tencent.com/document/product/1823/130090) 和旧版混元单独配置密钥，[TokenHub 新人体验包](https://cloud.tencent.com/document/product/1823/130053) 有领取期限。平台入口和额度说明维护在 [client/modelAccess.ts](../client/modelAccess.ts)，更改型号时应一并核对。
-- 免费免密钥的本地模型（已启用时）和本地规则排在最前。第三方平台按有免费型号、有免费额度、其他国内平台分组。第三方免费选项仍需申请凭据，实名、限流、额度和计费依各平台为准。可参考[智谱免费对话](https://docs.bigmodel.cn/cn/guide/models/free/glm-4.7-flash)、[智谱免费识图](https://docs.bigmodel.cn/cn/guide/models/free/glm-4.6v-flash)、[讯飞星火](https://www.xfyun.cn/doc/spark/HTTP调用文档.html)、[硅基流动限额](https://docs.siliconflow.cn/docs/userguide/faqs/rate-limit-and-upgradation)、[腾讯混元计费](https://cloud.tencent.com/document/product/1729/97731)及[魔搭推理](https://modelscope.cn/posts/435591)。
+- 已启用的向晴免费 AI、本地模型和本地规则排在最前。第三方平台按有免费型号、有免费额度、其他国内平台分组。第三方免费选项仍需申请凭据，实名、限流、额度和计费依各平台为准。可参考[智谱免费对话](https://docs.bigmodel.cn/cn/guide/models/free/glm-4.7-flash)、[智谱免费识图](https://docs.bigmodel.cn/cn/guide/models/free/glm-4.6v-flash)、[讯飞星火](https://www.xfyun.cn/doc/spark/HTTP调用文档.html)、[硅基流动限额](https://docs.siliconflow.cn/docs/userguide/faqs/rate-limit-and-upgradation)、[腾讯混元计费](https://cloud.tencent.com/document/product/1729/97731)及[魔搭推理](https://modelscope.cn/posts/435591)。
 - 国内平台和型号由 [shared/domestic.ts](../shared/domestic.ts) 集中管理，配置、切换截图模型、旧配置读取和发送请求均按清单检查。仅收录国内厂商的模型与国内服务入口。聚合平台也逐个列出型号。新增平台时核对官方接口和型号，更新 [Caddy 连接策略](../deploy/Caddyfile) 并运行测试。未收录的旧配置停用，重新选择并保存可覆盖，或手动移除旧密钥。
 - 还可选用[火山方舟](https://api.volcengine.com/api-docs/view?action=ChatCompletions&serviceCode=ark&version=2024-01-01)、[Kimi](https://platform.kimi.com/)、[百度千帆](https://cloud.baidu.com/doc/qianfan-api/s/ymwbl48ky)、[MiniMax](https://platform.minimaxi.com/docs/api-reference/text-openai-api)、[阶跃星辰](https://platform.stepfun.com/)、[小米 MiMo](https://platform.xiaomimimo.com/)、[百川](https://platform.baichuan-ai.com/docs-v2/api)、[零一万物](https://platform.lingyiwanwu.com/docs)、[360 智脑](https://ai.360.com/docs/413291990e0)、[华为云 MaaS](https://support.huaweicloud.com/maas/)、[腾讯云知识引擎](https://cloud.tencent.com/document/product/1772/128806)。讯飞常规接口与 [X2 Flash](https://www.xfyun.cn/doc/spark/X2-Flash.html) 分开配置，均使用对应接口的 APIPassword。魔搭使用 Access Token。
 - 能力标记根据服务商和具体型号显示。百炼默认搭配 [qwen-plus](https://help.aliyun.com/zh/model-studio/qwen-plus) 与 [qwen3-vl-plus](https://help.aliyun.com/zh/model-studio/qwen3-vl-plus)，也可通过模型名称选择已支持的多模态型号。[DeepSeek 不同型号的图像理解能力](https://api-docs.deepseek.com/zh-cn/quick_start/pricing/)可能不同。未确认图片输入能力的在列型号会显示「识图待验证」。
 - 「测试连接」只验证文字。「测试识图」须手动点击，浏览器生成一张随机六位数字图，并发送到面板中显示的识图模型。不会发送用户的截图。两种测试都可能产生费用。只有正确识别数字才显示「识图已验证」，保存后浏览器会记住本次验证的模型。更换密钥、服务或模型后需重新验证。
 
 - 如果已自行安装，免费本地 Qwen2.5-1.5B 使用 `.local/llama/llama-server` 和 `.local/models/qwen2.5-1.5b-instruct-q4_k_m.gguf`，随本机服务自动启动，仅在本机回环地址监听。全新安装可另配 `LOCAL_MODEL_URL` 与 `LOCAL_MODEL_NAME`。仅使用受信任的本机或内网服务，型号须在 `shared/domestic.ts` 的 `localModels` 中。管理员需确保实际加载的权重与型号一致。未安装模型时仍可用浏览器内的「本地规则」创建任务。源码不含模型文件。
-- 默认每分钟 5 次，每天 50 次，北京时间零点重置。免费模型一次处理一个请求，达到频率、数量或并发上限时回复“已超出限制”。登录用户按账号计数，体验按 IP 计数。计数只在服务进程内，刷新不会清零，重启服务会清零。测试连接也计一次。「查看剩余额度」通过只读接口 `GET /api/local-quota` 查询本地模型的当前用量，不消耗次数。可通过 `LOCAL_MODEL_RPM` 和 `LOCAL_MODEL_DAILY` 修改。
+- 自建的本地推理服务默认每分钟 5 次，每天 50 次，北京时间零点重置。免费模型一次处理一个请求，达到频率、数量或并发上限时回复“已超出限制”。登录用户按账号计数，体验按 IP 计数。计数只在服务进程内，刷新不会清零，重启服务会清零。测试连接也计一次。「查看剩余额度」通过只读接口 `GET /api/local-quota` 查询本地模型的当前用量，不消耗次数。可通过 `LOCAL_MODEL_RPM` 和 `LOCAL_MODEL_DAILY` 修改。
 
-- 国内平台均由浏览器直连，平台需要允许来自当前页面的跨域请求。个人空间的 API Key 通过 Web Crypto 加密，仅保存在当前浏览器的 localStorage 中，按账号区分。体验空间密钥仅在当前页面使用。向晴 API、数据库、导出均不接收模型密钥。更换设备、域名或浏览器，清理站点数据后，需要重新填写。登录中的页面可以使用已存的密钥，请勿共享浏览器会话。
+- 启用向晴免费 AI 后，未选其他服务的用户默认使用智谱。对话、简历及岗位材料通过向晴转交智谱，限流或超时可能转交阿里云百炼。截图可勾选「仅在浏览器识别」。登录账号每天 10 次，体验每个 IP 每天 3 次，每分钟 5 次，切换模型只计一次。额度在北京时间零点重置，刷新和重启都不会清除计数。
+- 可说“在创业项目下边创建几个任务，开发部署向晴任务管理系统”。每张草稿都关联「创业项目」，按需调整日期、移除条目，确认后才会写入看板。
+- 自填密钥时由浏览器直连，平台需要允许来自当前页面的跨域请求。个人空间的 API Key 通过 Web Crypto 加密，仅保存在当前浏览器的 localStorage 中，按账号区分。体验空间密钥仅在当前页面使用。向晴 API、数据库、导出均不接收个人模型密钥。更换设备、域名或浏览器，清理站点数据后，需要重新填写。登录中的页面可以使用已存的密钥，请勿共享浏览器会话。
 - 推理时会发送当前消息、候选分句、至多四条最近对话和待确认任务名到所选模型。向晴不会把聊天内容或预览写入数据库。保存个人任务后，撤销记录约保留 7 天。
 
 ## 本机备份

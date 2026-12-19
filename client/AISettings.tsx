@@ -13,7 +13,7 @@ import {
 } from 'lucide-react'
 import { platformFor, modelFor } from '../shared/domestic'
 import type { AISettings } from '../shared/domain'
-import { today } from '../shared/domain'
+import { today, publicLimits } from '../shared/domain'
 import { keyPages, credentialTips, termsFor } from './modelAccess'
 import { account, space, connect } from './account'
 import { settings as readSettings, free, configure } from './model'
@@ -44,13 +44,21 @@ export default function AISettingsButton({ compact = false }: { compact?: boolea
     </>
   )
 }
-function LocalLimit({ disabled }: { disabled: boolean }) {
+function LocalLimit({
+  disabled,
+  shared = false,
+  backup = false,
+}: {
+  disabled: boolean
+  shared?: boolean
+  backup?: boolean
+}) {
   const [reading, read] = useState(false)
   const [remaining, show] = useState('')
   async function refresh() {
     read(true)
     try {
-      const stats = await connect('local-quota')
+      const stats = await connect(shared ? 'public-quota' : 'local-quota')
       show(`今日剩 ${stats.dayLeft} 次 · 每分钟额度剩 ${stats.minuteLeft} 次`)
     } catch {
       show('暂时无法查询，稍后再试。')
@@ -59,10 +67,11 @@ function LocalLimit({ disabled }: { disabled: boolean }) {
     }
   }
   return (
-    <section className="accessLimits" aria-label="本地模型免费额度">
+    <section className="accessLimits" aria-label={shared ? '向晴免费 AI 额度' : '本地模型免费额度'}>
       <div>
         <strong>
-          每天 {account.daily} 次 · 每分钟 {account.rpm} 次
+          每天 {shared ? (space === 'demo' ? publicLimits.guest : publicLimits.daily) : account.daily} 次 ·
+          每分钟 {shared ? publicLimits.rpm : account.rpm} 次
         </strong>
         <button className="accessLink" type="button" disabled={disabled || reading} onClick={refresh}>
           {reading ? '查询中…' : remaining ? '刷新额度' : '查看剩余额度'}
@@ -71,7 +80,11 @@ function LocalLimit({ disabled }: { disabled: boolean }) {
       {remaining && <strong role="status">{remaining}</strong>}
       <p>
         北京时间零点重置。{space === 'demo' ? '体验空间按 IP 共享。' : '个人空间按账号计数。'}
-        对话、岗位文字识别和连接测试共用额度，同时仅处理一个请求。浏览器本地识图不占额度。
+        {shared
+          ? '对话、岗位识别、简历优化和连接测试共用额度。' +
+            (backup ? '智谱限流或超时自动切换百炼 Qwen3.7-Flash，只计一次。' : '')
+          : '对话、岗位文字识别和连接测试共用额度，同时仅处理一个请求。'}
+        浏览器本地识图不占额度。
       </p>
     </section>
   )
@@ -188,7 +201,7 @@ function Config({ close }: { close: () => void }) {
                   {space === 'demo'
                     ? '体验空间 · API Key 仅在当前页面临时使用，刷新即清除。'
                     : 'API Key 仅加密保存在当前浏览器，按账号独立使用。清除网站数据或换设备后需重新填写。'}
-                  浏览器直连服务商，密钥不会发送到向晴服务器。
+                  个人密钥由浏览器直连服务商，密钥不会发送到向晴服务器。
                 </span>
               </div>
               {settings.unsupported && (
@@ -281,7 +294,13 @@ function Config({ close }: { close: () => void }) {
                       {!canKeep && !secret.trim() ? noKeyNotice : '实际可用性取决于密钥权限。'}
                     </p>
                   ) : (
-                    <p>{direct ? '此模型仅支持文字，截图由浏览器在本机处理。' : noKeyNotice}</p>
+                    <p>
+                      {provider === 'public'
+                        ? '无需个人密钥。对话及你确认提交的材料通过向晴服务器发送给智谱。'
+                        : direct
+                          ? '此模型仅支持文字，截图由浏览器在本机处理。'
+                          : noKeyNotice}
+                    </p>
                   )}
                 </section>
               )}
@@ -354,8 +373,13 @@ function Config({ close }: { close: () => void }) {
                 </>
               ) : (
                 <>
-                  {service?.id === 'local' ? (
-                    <LocalLimit key={pending} disabled={!!pending} />
+                  {service?.id === 'local' || service?.id === 'public' ? (
+                    <LocalLimit
+                      key={provider + pending}
+                      disabled={!!pending}
+                      shared={provider === 'public'}
+                      backup={service?.backup}
+                    />
                   ) : (
                     <div className="softHint">
                       本地规则免费，不限次数，无需密钥。支持解析常见时间和任务，截图由浏览器本地识别，不调用对话模型。

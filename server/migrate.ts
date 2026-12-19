@@ -28,6 +28,12 @@ CREATE TABLE IF NOT EXISTS sw_sessions (
   expires timestamptz NOT NULL DEFAULT now()+interval '7 days'
 );
 CREATE INDEX IF NOT EXISTS sw_expiry ON sw_sessions(expires);
+CREATE TABLE IF NOT EXISTS sw_ai_usage (
+  day date, subject text, hits bigint[] NOT NULL, PRIMARY KEY(day,subject)
+);
+CREATE TABLE IF NOT EXISTS sw_ai_spend (
+  month text PRIMARY KEY, micros bigint NOT NULL CHECK(micros >= 0)
+);
 DROP TABLE IF EXISTS sw_ai_settings, sw_drafts;
 CREATE TABLE IF NOT EXISTS sw_runtime(id int PRIMARY KEY,heartbeat timestamptz);
 INSERT INTO sw_runtime(id) VALUES(1) ON CONFLICT DO NOTHING;

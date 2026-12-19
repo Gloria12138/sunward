@@ -12,6 +12,7 @@ import { reviewLocal, infer, extractJD, origins, localQuota } from './models.ts'
 import { readExtras } from './life.ts'
 import { resumeRoutes } from './resumes.ts'
 import { command } from './commands.ts'
+import { publicRoutes, chatSchema as localChat } from './publicRoutes.ts'
 const app = Fastify({
   logger: false,
   bodyLimit: 160000,
@@ -61,9 +62,11 @@ app.setErrorHandler((err: any, req, res) => {
         ? '每个任务和定时计划都必须关联目标'
         : '输入有误，请检查日期、字段长度或数值'
       : status >= 500
-        ? req.url === '/api/recognize-job' || req.url === '/api/resume-review'
-          ? '本地模型暂不可用，请稍后重试或更换模型。'
-          : '暂时保存失败，请稍后再试'
+        ? req.url.startsWith('/api/public-')
+          ? '向晴免费 AI 暂不可用，请稍后再试或切换个人模型。'
+          : req.url === '/api/recognize-job' || req.url === '/api/resume-review'
+            ? '本地模型暂不可用，请稍后重试或更换模型。'
+            : '暂时保存失败，请稍后再试'
         : err.message,
   })
 })
@@ -120,11 +123,7 @@ app.post<{ Body: Static<typeof jdText> }>('/api/recognize-job', { schema: { body
   const identity = modelIdentity(req)
   return extractJD(identity, req.body.text)
 })
-const localChat = T.Object({
-  text: payloads.chat.properties.text,
-  history: payloads.chat.properties.history,
-  titles: T.Optional(T.Array(T.String({ maxLength: 120 }), { maxItems: 15 })),
-})
+publicRoutes(app, modelIdentity)
 app.post<{ Body: Static<typeof localChat> }>('/api/chat', { schema: { body: localChat } }, async (req) => {
   const identity = modelIdentity(req)
   return infer(identity, {

@@ -48,7 +48,7 @@ export function completion(c: Connection, prompt: Prompt, signal: AbortSignal) {
     if (c.id === 'spark' && ['lite', 'generalv3', 'pro-128k'].includes(c.model))
       body.messages = [{ role: 'user', content: prompt.messages.map((m) => m.content).join('\n\n') }]
   }
-  return fetch(c.url + '/chat/completions', {
+  return (c.request ?? fetch)(c.url + '/chat/completions', {
     method: 'POST',
     redirect: 'error',
     credentials: 'omit',

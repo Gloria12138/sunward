@@ -2,6 +2,7 @@ import { GoalPreview } from './GoalPreview'
 import AISettingsButton from './AISettings'
 import { useState, useRef, useEffect } from 'react'
 import { ask } from './model'
+import { account, connect } from './account'
 import { HttpError, useApp } from './store'
 import {
   goalBatchIssue,
@@ -43,6 +44,23 @@ export default function Assistant() {
     [editing, edit] = useState(-1),
     [draft, set] = useState<Draft>()
   const [saved, mark] = useState(false)
+  const shared = data.model.startsWith('向晴免费 AI')
+  const backup = account.providers.find((p) => p.id === 'public')?.backup
+  const [quota, setQuota] = useState('')
+  useEffect(() => {
+    if (!chat || !shared || thinking) return
+    let valid = true
+    connect('public-quota')
+      .then((v) => {
+        if (valid) setQuota('今日剩余 ' + v.dayLeft + '/' + v.daily + ' 次')
+      })
+      .catch(() => {
+        if (valid) setQuota('')
+      })
+    return () => {
+      valid = false
+    }
+  }, [chat, shared, thinking])
   const ref = useRef<HTMLTextAreaElement>(null),
     end = useRef<HTMLDivElement>(null)
   const ctrl = useRef<AbortController | null>(null)
@@ -237,6 +255,11 @@ export default function Assistant() {
               <div className="bubble answer">
                 想创建目标，还是安排任务？一次可以说好几件事，确认后才会保存。
               </div>
+              {shared && quota && (
+                <div className="hint mb-2" role="status">
+                  {quota} · 北京时间零点重置
+                </div>
+              )}
               {!messages.length && (
                 <div className="exampleList">
                   {examples.map((x) => (
@@ -424,9 +447,11 @@ export default function Assistant() {
                   </form>
                   <small>
                     请核对日期与时间。
-                    {data.model !== '本地规则'
-                      ? '消息与待确认任务名称会发给所选服务。'
-                      : '当前使用本地规则，不调用外部模型。'}
+                    {shared
+                      ? '消息和草稿标题经向晴发送至智谱' + (backup ? '，限流或超时转至百炼。' : '。')
+                      : data.model !== '本地规则'
+                        ? '消息与待确认任务名称会发给所选服务。'
+                        : '当前使用本地规则，不调用外部模型。'}
                   </small>
                 </>
               )}

@@ -10,8 +10,10 @@ let temporaryKey = ''
 const name = () => storage('ai')
 
 const defaultService = () =>
-  account.providers.find((p) => p.id === 'local') || account.providers.find((p) => p.id === 'rules')!
-export const free = (p: AIProvider) => p.id === 'rules' || p.id === 'local'
+  account.providers.find((p) => p.id === 'public') ||
+  account.providers.find((p) => p.id === 'local') ||
+  account.providers.find((p) => p.id === 'rules')!
+export const free = (p: AIProvider) => p.id === 'rules' || p.id === 'local' || p.id === 'public'
 async function read(): Promise<{
   connection: Connection
   revision: string
@@ -99,7 +101,12 @@ export async function configure(
     }
   }
   if (action === 'test') {
-    if (service.id === 'local') await connect('chat', { text: '明天散步 20 分钟', titles: [], history: [] })
+    if (service.id === 'public' || service.id === 'local')
+      await connect(
+        service.id === 'public' ? 'public-chat' : 'chat',
+        { text: '明天散步 20 分钟', titles: [], history: [] },
+        { signal: AbortSignal.timeout(52000) },
+      )
     else if (service.id !== 'rules') {
       try {
         await checkModel(c)
@@ -129,16 +136,16 @@ export async function ask(input: Payload<'chat'>, goals: Goal[], signal: AbortSi
   if (revision !== input.revision) throw new HttpError('配置已改变，请核对当前服务后再发送。', 409)
   // The local service only needs the draft titles. Resolve goals and dates here.
   const callback =
-    c.id === 'local'
+    c.id === 'local' || c.id === 'public'
       ? () =>
           connect(
-            'chat',
+            c.id === 'public' ? 'public-chat' : 'chat',
             {
               text: input.text,
               history: input.history.slice(-4).map((x) => x.slice(0, 200)),
               titles: input.items.map((i) => i.name),
             },
-            { signal },
+            { signal: AbortSignal.any([signal, AbortSignal.timeout(52000)]) },
           )
       : undefined
   const reply = await converse(
@@ -164,6 +171,16 @@ export async function extractJob(
     throw new Error('此模型仅支持文字，请使用浏览器本地文字识别。')
   if (!free(c) && !c.apiKey) throw new Error('请先配置 API Key。')
   if (c.id === 'rules') return labeledJob(text)
+  if (c.id === 'public') {
+    if (text.length > 12000) throw Error('请将岗位描述缩短到 12000 字以内。')
+    if (images.join('').length > 12000000) throw Error('截图过大，请裁剪或减少图片数量。')
+    const result = await connect(
+      'public-job',
+      { text, images, purpose },
+      { signal: AbortSignal.any([signal, AbortSignal.timeout(85000)]) },
+    )
+    return result.value as Awaited<ReturnType<typeof recognizeJob>>
+  }
   if (c.id === 'local') {
     if (text.length > 2200) throw new Error('本地模型每次最多识别 2200 字，请精简内容或使用其他模型。')
     const result = extractFields(
@@ -202,12 +219,13 @@ import type { ResumeInput } from '../shared/resume'
 export async function optimizeResume(input: ResumeInput, revision: string, signal: AbortSignal) {
   const { connection: c, revision: actual } = await read()
   if (actual !== revision) throw Error('模型设置已改变，请重新核对发送内容。')
-  if (c.id === 'rules' || (c.id !== 'local' && !c.apiKey))
-    throw Error('请先选择本地模型或配置国内模型 API Key。')
+  if (c.id === 'rules' || (!free(c) && !c.apiKey)) throw Error('请先选择本地模型或配置国内模型 API Key。')
   const timeout = AbortSignal.any([signal, AbortSignal.timeout(95000)])
   const raw =
-    c.id === 'local'
-      ? (await connect('resume-review', input, { signal: timeout })).text
-      : await reviewText(c, input, timeout)
+    c.id === 'public'
+      ? (await connect('public-review', input, { signal: timeout })).value
+      : c.id === 'local'
+        ? (await connect('resume-review', input, { signal: timeout })).text
+        : await reviewText(c, input, timeout)
   return parseReview(raw, input)
 }

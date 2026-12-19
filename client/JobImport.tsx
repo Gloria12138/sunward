@@ -70,7 +70,8 @@ export function useJobReader(forMap = false) {
   }, [data.aiRevision])
   const service = config?.providers.find((p) => p.id === config.provider)
   const direct = service && !free(service)
-  const canChoose = !!(direct && config?.configured && screenshotModel(service.id, config.model))
+  const shared = service?.id === 'public'
+  const canChoose = shared || !!(direct && config?.configured && screenshotModel(service.id, config.model))
   const support = capability(service?.id || '', model)
   const tested = !!model.trim() && config?.verifiedImageModel === model.trim()
   const manualVision = canChoose && !localOnly
@@ -126,7 +127,7 @@ export function useJobReader(forMap = false) {
             config.revision,
             model,
             cmd.signal,
-            forMap && images.length ? 'skills' : 'job',
+            forMap && (images.length || shared) ? 'skills' : 'job',
           )
       if (!cmd.signal.aborted) accept(result)
     } catch (e) {
@@ -229,7 +230,7 @@ export function useJobReader(forMap = false) {
           仅在浏览器识别
         </label>
       )}
-      {manualVision && !!images.length && (
+      {manualVision && direct && !!images.length && (
         <Field label="本次视觉模型">
           <select
             value={model}
@@ -253,8 +254,14 @@ export function useJobReader(forMap = false) {
       )}
       {localImage ? (
         <p>
-          {!config?.configured ? '未配置 API Key，' : localOnly ? '已选择本地模式，' : '当前模型仅支持文字，'}
+          {localOnly ? '已选择本地模式，' : !config?.configured ? '未配置 API Key，' : '当前模型仅支持文字，'}
           截图仅在浏览器中提取中英文，不上传图片。首次使用需加载识别文件，请核对结果。
+        </p>
+      ) : shared ? (
+        <p>
+          确认识别后，{images.length ? '截图和文字' : '文字'}将经向晴发给智谱
+          {images.length ? ' GLM-4.6V-Flash' : ''}
+          {service.backup ? '，限流或超时时转至阿里云百炼' : ''}。计入免费额度，请先遮挡个人信息。
         </p>
       ) : direct ? (
         <>

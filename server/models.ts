@@ -5,6 +5,7 @@ import type { ResumeInput } from '../shared/resume.ts'
 import { recognizeJob } from '../shared/jobAI.ts'
 import { interpret, type Connection } from '../shared/chat.ts'
 import { error } from './db.ts'
+import { publicProvider } from './publicAI.ts'
 import { platforms, origins } from '../shared/domestic.ts'
 import { localEndpoint } from '../shared/localEndpoint.ts'
 export { origins }
@@ -23,7 +24,10 @@ function limit(value: string | undefined, fallback: number) {
   return Number.isSafeInteger(n) && n > 0 ? n : fallback
 }
 export const services = {
-  providers,
+  get providers() {
+    const shared = publicProvider()
+    return shared ? [shared, ...providers] : providers
+  },
   rpm: limit(process.env.LOCAL_MODEL_RPM, 5),
   daily: limit(process.env.LOCAL_MODEL_DAILY, 50),
 }

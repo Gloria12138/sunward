@@ -32,7 +32,16 @@ export async function authenticate(req: FastifyRequest) {
   if (!header) throw error('请从向晴页面打开', 403)
   if (['/api/login', '/api/register'].includes(req.url)) return
   if (
-    ['/api/chat', '/api/recognize-job', '/api/resume-review', '/api/local-quota'].includes(req.url) &&
+    [
+      '/api/chat',
+      '/api/recognize-job',
+      '/api/resume-review',
+      '/api/local-quota',
+      '/api/public-chat',
+      '/api/public-job',
+      '/api/public-review',
+      '/api/public-quota',
+    ].includes(req.url) &&
     header === 'demo'
   )
     return

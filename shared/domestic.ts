@@ -88,6 +88,7 @@ export const platforms = [
   ),
   platform('bailian', '阿里云百炼 · 北京', 'https://dashscope.aliyuncs.com/compatible-mode/v1', [
     model('qwen-plus', 'text', 'standard', undefined, 'qwen3-vl-plus'),
+    image('qwen3.7-flash'),
     image('qwen3.8-flash'),
     image('qwen3.7-plus'),
     image('qwen3.6-plus'),
@@ -182,10 +183,12 @@ export function modelFor(id: string, name: string) {
 }
 export const origins = [...new Set(platforms.map((p) => new URL(p.url).origin))].join(' ')
 export function capability(provider: string, name: string): Mode {
+  if (provider === 'public') return name === 'GLM-4.6V-Flash' ? 'vision' : 'text'
   if (provider === 'local' || provider === 'rules') return 'text'
   return modelFor(provider, name.trim())?.mode ?? 'unknown'
 }
 export function screenshotModel(provider: string, name: string) {
+  if (provider === 'public') return 'GLM-4.6V-Flash'
   const selected = modelFor(provider, name.trim())
   return selected?.screenshot ?? (selected && selected.mode !== 'text' ? selected.id : '')
 }

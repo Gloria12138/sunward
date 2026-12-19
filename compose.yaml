@@ -50,6 +50,9 @@ services:
       LOCAL_MODEL_NAME: ${LOCAL_MODEL_NAME:-}
       LOCAL_MODEL_RPM: ${LOCAL_MODEL_RPM:-5}
       LOCAL_MODEL_DAILY: ${LOCAL_MODEL_DAILY:-50}
+      SUNWARD_ZHIPU_KEY: ${SUNWARD_ZHIPU_KEY:-}
+      SUNWARD_BAILIAN_KEY: ${SUNWARD_BAILIAN_KEY:-}
+      SUNWARD_AI_BUDGET: ${SUNWARD_AI_BUDGET:-30}
       PUBLIC_HOST: ${SUNWARD_DOMAIN:-}
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4317/api/health').then(r=>r.json()).then(x=>process.exit(x.api&&x.worker?0:1)).catch(()=>process.exit(1))"]

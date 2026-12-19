@@ -32,7 +32,8 @@ export default function ReviewSheet({
     [error, fail] = useState('')
   const controller = useRef<AbortController | null>(null)
   const local = config?.provider === 'local',
-    available = !!config && (local || config.configured)
+    shared = config?.provider === 'public',
+    available = !!config && (local || shared || config.configured)
   useEffect(() => {
     let cancelled = false
     void settings().then((c) => {
@@ -110,9 +111,11 @@ export default function ReviewSheet({
               <p>
                 {local
                   ? '使用向晴服务器上的本地模型，每次处理一条经历，计入免费额度。'
-                  : available
-                    ? '浏览器直连所选模型，可能产生费用。'
-                    : '请选择已启用的本地模型，或配置国内模型 API Key。'}
+                  : shared
+                    ? '确认后经向晴发给智谱，限流或超时时可能转至阿里云百炼。计入免费额度。'
+                    : available
+                      ? '浏览器直连所选模型，可能产生费用。'
+                      : '请选择已启用的本地模型，或配置国内模型 API Key。'}
               </p>
               {!busy && <AISettingsButton compact />}
             </div>
