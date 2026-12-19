@@ -20,6 +20,7 @@ import {
   X,
   ArrowUp,
   ChevronRight,
+  CircleAlert,
   Pencil,
   Trash2,
   Check,
@@ -83,13 +84,25 @@ export default function Assistant() {
   }
   const goalFor = (d: Draft) =>
     data.goals.find((g) => !g.archived && g.id === d.goal && g.category === d.category)
-  const needsGoal = drafts.some((d) => !goalFor(d))
+  const draftGoals = drafts.map(goalFor)
+  const missingCount = draftGoals.filter((goal) => !goal).length
+  const firstMissing = draftGoals.findIndex((goal) => !goal)
+  const firstBinding = useRef<HTMLButtonElement>(null)
+  const returnFromBinding = useRef(false)
+  function locateMissing() {
+    const button = firstBinding.current
+    button?.focus({ preventScroll: true })
+    button?.scrollIntoView({ block: 'center' })
+  }
   useEffect(() => {
-    if (chat) {
-      if (editing < 0) ref.current?.focus()
-      if (goals.length && !thinking) firstGoal.current?.scrollIntoView({ block: 'start' })
-      else end.current?.scrollIntoView({ block: 'nearest' })
+    if (!chat || editing >= 0) return
+    if (returnFromBinding.current) {
+      returnFromBinding.current = false
+      if (firstBinding.current) return locateMissing()
     }
+    if (!drafts.length) ref.current?.focus()
+    if (goals.length && !thinking) firstGoal.current?.scrollIntoView({ block: 'start' })
+    else end.current?.scrollIntoView({ block: 'nearest' })
   }, [chat, proposal.id, messages.length, editing, thinking])
   useEffect(() => {
     const esc = (e: KeyboardEvent) => {
@@ -170,7 +183,10 @@ export default function Assistant() {
         setChat(false)
         return
       }
-      if (needsGoal) throw new Error('请为每项安排选择关联目标')
+      if (missingCount) {
+        locateMissing()
+        return
+      }
       await save(
         'create',
         { items: drafts, allowSimilar },
@@ -229,12 +245,13 @@ export default function Assistant() {
             className="sheetForm"
             onSubmit={(e) => {
               e.preventDefault()
+              returnFromBinding.current = !draftGoals[editing]
               revise(drafts.map((x, i) => (i === editing ? draft : x)))
             }}
           >
             <div className="panelContent">
               <strong>调整第 {editing + 1} 项</strong>
-              <Schedule v={draft} set={set} />
+              <Schedule v={draft} set={set} focusGoal={!draftGoals[editing]} />
             </div>
             <div className="panelHead">
               <Button onClick={() => edit(-1)}>取消</Button>
@@ -294,7 +311,7 @@ export default function Assistant() {
               )}
               {!thinking &&
                 drafts.map((v, i) => (
-                  <div className="aiDraft" key={i}>
+                  <div className={draftGoals[i] ? 'aiDraft' : 'aiDraft missingGoal'} key={i}>
                     <div className="row">
                       <Tag n={v.category} />
                       <div className="spacer" />
@@ -311,27 +328,36 @@ export default function Assistant() {
                         <Trash2 />
                       </IconButton>
                     </div>
-                    <strong>{v.name}</strong>
+                    <strong id={'draft-title-' + i}>{v.name}</strong>
                     <div className="hint">
                       {dateLabel(v.day)}
                       {v.days.length ? '起' : ''} · {frequencies(v.days)} · {v.time || '时间不限'}
                       {v.minutes ? ' · ' + v.minutes + ' 分钟' : ''}
                     </div>
                     <div className="hint">
-                      {goalFor(v)?.name || '请选择关联目标'} · {v.days.length ? v.generate + ' 生成 · ' : ''}
+                      {draftGoals[i] && draftGoals[i]?.name + ' · '}
+                      {v.days.length ? v.generate + ' 生成 · ' : ''}
                       {v.remind ? '站内提醒 ' + v.remind : '未设提醒'}
                     </div>
-                    {!goalFor(v) && (
-                      <Button
-                        size="sm"
-                        className="mt-2"
-                        onClick={() => {
-                          set({ ...v, goal: '' })
-                          edit(i)
-                        }}
-                      >
-                        选择或新建目标
-                      </Button>
+                    {!draftGoals[i] && (
+                      <div className="draftBinding row between wrap">
+                        <span id={'draft-error-' + i}>
+                          <CircleAlert aria-hidden="true" />
+                          请先绑定目标
+                        </span>
+                        <button
+                          type="button"
+                          className="bindGoal"
+                          ref={i === firstMissing ? firstBinding : null}
+                          aria-describedby={'draft-title-' + i + ' draft-error-' + i}
+                          onClick={() => {
+                            set({ ...v, goal: '' })
+                            edit(i)
+                          }}
+                        >
+                          选择或新建目标
+                        </button>
+                      </div>
                     )}
                     {!!v.days.length && (
                       <div className="hint">
@@ -398,6 +424,17 @@ export default function Assistant() {
                   </div>
                 </>
               )}
+              {!thinking && missingCount > 0 && (
+                <div className="draftSummary row between">
+                  <span role="status">
+                    <CircleAlert aria-hidden="true" />
+                    还有 {missingCount} 项未绑定目标
+                  </span>
+                  <button type="button" onClick={locateMissing}>
+                    定位第 {firstMissing + 1} 项
+                  </button>
+                </div>
+              )}
               {!thinking && !!drafts.length && (
                 <div className="row between">
                   <Button variant="ghost" size="sm" onClick={() => revise([])}>
@@ -405,7 +442,6 @@ export default function Assistant() {
                   </Button>
                   <Button
                     busy={busy}
-                    disabled={needsGoal}
                     variant="default"
                     onClick={() => confirmItems(warning.startsWith('已有相似安排'))}
                   >

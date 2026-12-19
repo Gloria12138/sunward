@@ -1083,6 +1083,55 @@ textarea {
   display: block;
   margin: 6px 0;
 }
+.chatPanel {
+  --goal-error: #b42332;
+}
+.aiDraft.missingGoal {
+  background: #fff7f7;
+  border-color: #e99ca3;
+}
+.aiDraft.missingGoal:focus-within {
+  border-color: var(--goal-error);
+  box-shadow: 0 0 0 3px #cf334322;
+}
+.draftBinding,
+.draftSummary {
+  color: var(--goal-error);
+  font-size: 13px;
+  font-weight: 550;
+}
+.draftBinding {
+  margin-top: 8px;
+}
+.draftBinding span,
+.draftSummary span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.bindGoal {
+  padding: 7px 11px;
+  background: var(--paper);
+  border: 1px solid #e99ca3;
+  border-radius: 9px;
+}
+.bindGoal:hover,
+.bindGoal:focus {
+  border-color: var(--goal-error);
+  background: #ffeded;
+}
+.draftSummary {
+  margin: -5px 0 9px;
+}
+.draftSummary button {
+  padding: 5px 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.draftSummary button:focus-visible,
+.bindGoal:focus-visible {
+  outline-color: var(--goal-error);
+}
 .aiStep {
   padding: 7px 10px;
   font-size: 12px;

@@ -227,12 +227,17 @@ test('AI 草稿缺少匹配目标时须先完成关联', async ({ page }) => {
   await btn('AI 助手').click()
   await page.locator('.composer textarea').fill('明天下午四点去公园散步二十分钟')
   await page.locator('.composer textarea').press('Enter')
-  await expect(btn('确认创建 1 项')).toBeDisabled({ timeout: 26000 })
+  await expect(btn('确认创建 1 项')).toBeEnabled({ timeout: 26000 })
+  await expect(page.locator('.aiDraft.missingGoal')).toContainText('请先绑定目标')
+  await btn('确认创建 1 项').click()
+  await expect(btn('选择或新建目标')).toBeFocused()
   await btn('选择或新建目标').click()
+  await expect(page.getByLabel('关联目标')).toBeFocused()
   await page.getByLabel('新目标名称').fill(goal)
   await btn('新建并关联').click()
   await expect(page.getByLabel('关联目标').locator('option:checked')).toHaveText(goal)
   await btn('更新预览').click()
+  await expect(page.locator('.draftSummary, .missingGoal')).toHaveCount(0)
   await expect(btn('确认创建 1 项')).toBeEnabled()
   await btn('确认创建 1 项').click()
   const group = page.getByRole('region', { name: goal, exact: true })
@@ -242,6 +247,71 @@ test('AI 草稿缺少匹配目标时须先完成关联', async ({ page }) => {
   await btn('删除目标 ' + goal).click()
   await btn('确认删除').click()
   await expect(group).toHaveCount(0)
+})
+
+test('手机上确认创建会定位到未绑定草稿，补齐前整批都不提交', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const id = await register(page.request)
+  await submit(page.request, id, 'deleteGoal', { id: 'g4' })
+  await page.route('**/api/session', async (route) => {
+    const response = await route.fetch()
+    const config = await response.json()
+    await route.fulfill({
+      response,
+      json: { ...config, providers: config.providers.filter((p: { id: string }) => p.id === 'rules') },
+    })
+  })
+  await page.reload()
+  const btn = (name: string) => page.getByRole('button', { name, exact: true })
+  const writes: string[] = []
+  page.on('request', (req) => {
+    if (req.method() === 'POST' && req.url().endsWith('/api/create')) writes.push(req.url())
+  })
+  await btn('AI 助手').click()
+  const input = page.locator('.composer textarea')
+  await input.fill(
+    '创建几个任务：开发游戏原型、Steam EA版商店页文案撰写、开发存档界面、测试项目功能、准备项目说明、调整网站样式、项目开发过程自媒体分享选题规划、第一个技术分享视频脚本录制、整理项目反馈、更新产品介绍、优化网站性能、发布项目日志',
+  )
+  await input.press('Enter')
+  const confirm = btn('确认创建 12 项')
+  const cards = page.locator('.aiDraft')
+  const missing = page.locator('.aiDraft.missingGoal')
+  const summary = page.locator('.draftSummary')
+  await expect(confirm).toBeEnabled()
+  await expect(cards).toHaveCount(12)
+  await expect(missing.locator('strong')).toHaveText([
+    'Steam EA版商店页文案撰写',
+    '第一个技术分享视频脚本录制',
+  ])
+  await expect(summary).toContainText('还有 2 项未绑定目标')
+  await expect(cards.nth(1)).not.toBeInViewport()
+  await confirm.click()
+  for (const i of [1, 7]) {
+    const card = cards.nth(i)
+    const action = card.getByRole('button', { name: '选择或新建目标' })
+    await expect(action).toBeFocused()
+    await expect(action).toBeInViewport({ ratio: 1 })
+    await expect(card).toContainText('请先绑定目标')
+    expect(writes).toHaveLength(0)
+    if (i === 7) {
+      await expect(summary).toContainText('还有 1 项未绑定目标')
+      await expect(cards.nth(1)).not.toHaveClass(/missingGoal/)
+      await expect(cards.nth(1)).toContainText('创业与项目')
+      await btn('定位第 8 项').click()
+      await expect(action).toBeFocused()
+    }
+    await action.click()
+    await page.getByLabel('关联目标').selectOption('g1')
+    await btn('更新预览').click()
+  }
+  await expect(summary).toHaveCount(0)
+  await expect(missing).toHaveCount(0)
+  expect(writes).toHaveLength(0)
+  await confirm.click()
+  await expect(page.locator('.chatPanel')).toHaveCount(0)
+  expect(writes).toHaveLength(1)
+  const state = await (await page.request.get('/api/state', { headers: { 'x-sunward': id } })).json()
+  expect(state.tasks.map((t: { goal: string }) => t.goal)).toEqual(Array(12).fill('g1'))
 })
 
 test('每个目标按完成时间显示三条，分开展开，完成与撤销不影响统计', async ({ page }) => {

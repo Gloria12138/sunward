@@ -38,11 +38,13 @@ export function Schedule<T extends Draft>({
   set,
   plan = false,
   task = false,
+  focusGoal = false,
 }: {
   v: T
   set: (v: T) => void
   plan?: boolean
   task?: boolean
+  focusGoal?: boolean
 }) {
   const { data, save, busy } = useApp()
   const [adding, setAdding] = useState(false)
@@ -71,7 +73,7 @@ export function Schedule<T extends Draft>({
     <>
       <Field label="任务名称">
         <input
-          autoFocus={!plan}
+          autoFocus={!plan && !focusGoal}
           required
           maxLength={120}
           value={v.name}
@@ -101,6 +103,7 @@ export function Schedule<T extends Draft>({
         <Field label="关联目标">
           <select
             required
+            autoFocus={focusGoal && !!options.length}
             value={current?.id ?? ''}
             onChange={(e) => {
               const g = options.find((g) => g.id === e.target.value)
@@ -132,6 +135,7 @@ export function Schedule<T extends Draft>({
           <div className="row">
             <input
               aria-label="新目标名称"
+              autoFocus={focusGoal && !options.length}
               placeholder="新目标名称"
               value={newName}
               maxLength={60}
