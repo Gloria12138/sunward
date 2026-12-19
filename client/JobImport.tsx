@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Images, Sparkles, X } from 'lucide-react'
-import { type AISettings } from '../shared/domain'
+import { fallbackNote, type AISettings } from '../shared/domain'
 import { type Extraction, type Recognition } from '../shared/jobAI'
 import AISettingsButton from './AISettings'
 import { useApp } from './store'
@@ -261,7 +261,7 @@ export function useJobReader(forMap = false) {
         <p>
           确认识别后，{images.length ? '截图和文字' : '文字'}将经向晴发给智谱
           {images.length ? ' GLM-4.6V-Flash' : ''}
-          {service.backup ? '，限流或超时时转至阿里云百炼' : ''}。计入免费额度，请先遮挡个人信息。
+          {fallbackNote(service)}。计入免费额度，请先遮挡个人信息。
         </p>
       ) : direct ? (
         <>

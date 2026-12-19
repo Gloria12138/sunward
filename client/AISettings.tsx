@@ -12,8 +12,7 @@ import {
   MessageSquareText,
 } from 'lucide-react'
 import { platformFor, modelFor } from '../shared/domestic'
-import type { AISettings } from '../shared/domain'
-import { today, publicLimits } from '../shared/domain'
+import { today, publicLimits, fallbackNote, type AISettings, type AIProvider } from '../shared/domain'
 import { keyPages, credentialTips, termsFor } from './modelAccess'
 import { account, space, connect } from './account'
 import { settings as readSettings, free, configure } from './model'
@@ -47,11 +46,11 @@ export default function AISettingsButton({ compact = false }: { compact?: boolea
 function LocalLimit({
   disabled,
   shared = false,
-  backup = false,
+  service,
 }: {
   disabled: boolean
   shared?: boolean
-  backup?: boolean
+  service?: AIProvider
 }) {
   const [reading, read] = useState(false)
   const [remaining, show] = useState('')
@@ -94,8 +93,9 @@ function LocalLimit({
             : '本地模型仍受并发限制。'
           : '北京时间零点重置。' + (space === 'demo' ? '体验空间按 IP 共享。' : '个人空间按账号计数。')}
         {shared
-          ? '对话、岗位识别、简历优化和连接测试共用额度。' +
-            (backup ? '智谱限流或超时自动切换百炼 Qwen3.7-Flash，只计一次。' : '')
+          ? '对话、岗位识别、简历优化和连接测试共用额度。优先使用智谱免费模型' +
+            fallbackNote(service) +
+            '。每次请求只计一次，备用费用由站点承担。'
           : '对话、岗位文字识别和连接测试共用额度，同时仅处理一个请求。'}
         浏览器本地识图不占额度。
       </p>
@@ -309,7 +309,9 @@ function Config({ close }: { close: () => void }) {
                   ) : (
                     <p>
                       {provider === 'public'
-                        ? '无需个人密钥。对话及你确认提交的材料通过向晴服务器发送给智谱。'
+                        ? '无需个人密钥。对话及你确认提交的材料通过向晴服务器发送给智谱' +
+                          fallbackNote(service) +
+                          '。'
                         : direct
                           ? '此模型仅支持文字，截图由浏览器在本机处理。'
                           : noKeyNotice}
@@ -391,7 +393,7 @@ function Config({ close }: { close: () => void }) {
                       key={provider + pending}
                       disabled={!!pending}
                       shared={provider === 'public'}
-                      backup={service?.backup}
+                      service={service}
                     />
                   ) : (
                     <div className="softHint">

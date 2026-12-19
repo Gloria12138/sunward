@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import { db, error, lock } from './db.ts'
-import { publicLimits, today } from '../shared/domain.ts'
+import { DateTime } from 'luxon'
+import { publicLimits, today, zone } from '../shared/domain.ts'
 
 // Only an authenticated server session can supply this marker. Never parse it from JSON.
 export const unlimitedAI = Symbol('unlimitedAI')
@@ -38,25 +39,50 @@ export async function quota(identity: AIIdentity, charge = false, now = Date.now
   })
 }
 
-// Prices in millionths of a yuan. Use uncached Beijing Qwen3.7-Flash rates.
-export function costMicros(input: number, output: number) {
+export type PaidVendor = 'deepseek' | 'bailian'
+
+// Uncached prices in millionths of a yuan. Treat weekday holidays as weekdays
+// to avoid underestimating cost without relying on an external holiday calendar.
+export function costMicros(input: number, output: number, vendor: PaidVendor = 'bailian', at = Date.now()) {
+  if (vendor === 'deepseek') {
+    const { weekday, hour } = DateTime.fromMillis(at, { zone })
+    const peak = weekday <= 5 && ((hour >= 9 && hour < 12) || (hour >= 14 && hour < 18))
+    return (input + 4 * output) * (peak ? 2 : 1)
+  }
   const tier = input <= 32768 ? 1 : input <= 262144 ? 3 : 6
   return Math.ceil(((input + 4 * output) * tier) / 5)
 }
-export async function reserveBackup() {
-  const month = today().slice(0, 7)
+const reservation = { deepseek: 250000, bailian: 50000 }
+function budget() {
   const limit = Math.floor(Number(process.env.SUNWARD_AI_BUDGET ?? 30) * 1e6)
-  const reserve = 50000
-  if (!Number.isSafeInteger(limit) || limit < reserve) throw error('已超出限制', 429)
+  return Number.isSafeInteger(limit) && limit > 0 ? limit : 0
+}
+export function enabled(vendor: PaidVendor) {
+  return budget() >= reservation[vendor]
+}
+export async function reserveBackup(vendor: PaidVendor) {
+  const month = today().slice(0, 7)
+  const started = Date.now()
+  const limit = budget()
+  const reserve = reservation[vendor]
+  if (limit < reserve) throw error('已超出限制', 429)
   const { rows } = await db.execute(sql`INSERT INTO sw_ai_spend(month,micros) VALUES(${month},${reserve})
     ON CONFLICT(month) DO UPDATE SET micros=sw_ai_spend.micros + excluded.micros
     WHERE sw_ai_spend.micros + excluded.micros <= ${limit} RETURNING micros`)
   if (!rows.length) throw error('已超出限制', 429)
-  const warning = Math.min(20e6, limit * 0.8)
+  const warning = limit * 0.8
   if (Number(rows[0].micros) >= warning && Number(rows[0].micros) - reserve < warning)
-    console.warn('向晴百炼月度估算接近预算，请核对控制台账单', month)
+    console.warn('向晴付费备用模型月度估算接近预算，请核对控制台账单', month)
   // Missing usage (e.g. a network timeout) keeps the reservation for this month.
-  return async (usage?: { prompt_tokens: number; completion_tokens: number }) => {
+  let settled = false
+  return async (usage?: { prompt_tokens: number; completion_tokens: number } | null) => {
+    if (settled) return
+    settled = true
+    // Null is explicit rejection before inference. Missing usage is ambiguous.
+    if (usage === null) {
+      await db.execute(sql`UPDATE sw_ai_spend SET micros=micros-${reserve} WHERE month=${month}`)
+      return
+    }
     const input = usage?.prompt_tokens,
       output = usage?.completion_tokens
     if (
@@ -69,7 +95,7 @@ export async function reserveBackup() {
     )
       return
     await db.execute(
-      sql`UPDATE sw_ai_spend SET micros=micros-${reserve}+${costMicros(input, output)} WHERE month=${month}`,
+      sql`UPDATE sw_ai_spend SET micros=micros-${reserve}+${costMicros(input, output, vendor, started)} WHERE month=${month}`,
     )
   }
 }

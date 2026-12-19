@@ -106,7 +106,7 @@ export async function configure(
       await connect(
         service.id === 'public' ? 'public-chat' : 'chat',
         { text: '明天散步 20 分钟', titles: [], history: [] },
-        { signal: AbortSignal.timeout(52000) },
+        { signal: AbortSignal.timeout(86000) },
       )
     else if (service.id !== 'rules') {
       try {
@@ -152,7 +152,7 @@ export async function ask(
               titles: input.items.map((i) => i.name),
               ...(c.id === 'public' && onThought ? { thinking: true } : {}),
             },
-            { signal: AbortSignal.any([signal, AbortSignal.timeout(onThought ? 82000 : 52000)]), onThought },
+            { signal: AbortSignal.any([signal, AbortSignal.timeout(onThought ? 116000 : 86000)]), onThought },
           )
       : undefined
   const reply = await converse(
@@ -184,7 +184,7 @@ export async function extractJob(
     const result = await connect(
       'public-job',
       { text, images, purpose },
-      { signal: AbortSignal.any([signal, AbortSignal.timeout(85000)]) },
+      { signal: AbortSignal.any([signal, AbortSignal.timeout(96000)]) },
     )
     return result.value as Awaited<ReturnType<typeof recognizeJob>>
   }

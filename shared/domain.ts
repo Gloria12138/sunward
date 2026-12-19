@@ -146,7 +146,18 @@ export const newTask = (d: Draft, id: string, rank: number = Date.now()): Task =
 })
 const theme = T.Union([T.Literal('jade'), T.Literal('coast'), T.Literal('apricot'), T.Literal('iris')])
 export type Prefs = { name: string; quote: boolean; custom: string; theme?: Static<typeof theme> }
-export type AIProvider = { id: string; name: string; url: string; model: string; backup?: boolean }
+export type AIProvider = {
+  id: string
+  name: string
+  url: string
+  model: string
+  backup?: boolean
+  backups?: string[]
+}
+export function fallbackNote(service?: AIProvider) {
+  const names = service?.backups ?? (service?.backup ? ['阿里云百炼'] : [])
+  return names.length ? '，服务不可用时可转至' + names.join('、') : ''
+}
 export const publicLimits = { daily: 10, guest: 3, rpm: 5 }
 export type AISettings = {
   providers: AIProvider[]

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, ShieldCheck, Sparkles } from 'lucide-react'
 import { Button, Sheet } from '../ui'
 import { type Resume } from '../../shared/resume'
+import { fallbackNote } from '../../shared/domain'
 import { type Review } from '../../shared/resumeAI'
 import { optimizeResume, settings } from '../model'
 import { useApp } from '../store'
@@ -112,7 +113,9 @@ export default function ReviewSheet({
                 {local
                   ? '使用向晴服务器上的本地模型，每次处理一条经历，计入免费额度。'
                   : shared
-                    ? '确认后经向晴发给智谱，限流或超时时可能转至阿里云百炼。计入免费额度。'
+                    ? '确认后经向晴发给智谱' +
+                      fallbackNote(config?.providers.find((p) => p.id === 'public')) +
+                      '。计入免费额度。'
                     : available
                       ? '浏览器直连所选模型，可能产生费用。'
                       : '请选择已启用的本地模型，或配置国内模型 API Key。'}

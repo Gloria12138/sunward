@@ -1,3 +1,9 @@
+export class InterruptedStream extends Error {
+  constructor() {
+    super('对话中断')
+  }
+}
+
 // Both the provider's SSE events and our public chat frames can span UTF-8 chunks.
 export async function* lines(body: ReadableStream<Uint8Array>) {
   const reader = body.getReader()
@@ -5,7 +11,10 @@ export async function* lines(body: ReadableStream<Uint8Array>) {
   let buffer = ''
   try {
     for (;;) {
-      const { done, value } = await reader.read()
+      const { done, value } = await reader.read().catch((err) => {
+        if (err instanceof TypeError) throw new InterruptedStream()
+        throw err
+      })
       buffer += decoder.decode(value, { stream: !done })
       let index: number
       while ((index = buffer.indexOf('\n')) >= 0) {
@@ -57,6 +66,6 @@ export async function collectStream(response: Response, emit: ThoughtListener) {
     if (typeof d?.content === 'string') content += d.content
     if (content.length > 64000) throw Error('模型回复过长')
   }
-  if (!complete) throw Error('对话中断')
+  if (!complete) throw new InterruptedStream()
   return Response.json({ choices: [{ message: { content, reasoning_content } }], usage })
 }

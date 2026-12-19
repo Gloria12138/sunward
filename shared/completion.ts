@@ -40,15 +40,21 @@ export function completion(c: Connection, prompt: Prompt, signal: AbortSignal) {
     if (
       c.onThought &&
       !images &&
-      ((c.id === 'zhipu' && c.model === 'glm-4.7-flash') ||
+      ((c.id === 'zhipu' && ['glm-4.7-flash', 'glm-4.6v-flash'].includes(c.model)) ||
+        (c.id === 'deepseek' && c.model === 'deepseek-flash') ||
         (c.id === 'bailian' && c.model === 'qwen3.7-flash'))
     ) {
       body.stream = true
       delete body.temperature
       if (c.id === 'zhipu') body.thinking = { type: 'enabled' }
       else {
-        body.enable_thinking = true
-        body.thinking_budget = 768
+        if (c.id === 'deepseek') {
+          body.thinking = { type: 'enabled' }
+          body.reasoning_effort = 'low'
+        } else {
+          body.enable_thinking = true
+          body.thinking_budget = 768
+        }
         body.stream_options = { include_usage: true }
       }
     } else if (fixedThinking) {
@@ -77,7 +83,7 @@ export function completion(c: Connection, prompt: Prompt, signal: AbortSignal) {
     signal,
   }).then(async (response) => {
     const result = c.onThought ? await collectStream(response, c.onThought) : response
-    if (c.settle && result.ok) await c.settle((await result.clone().json())?.usage)
+    if (c.settle && result.ok) await c.settle((await result.clone().json())?.usage ?? undefined)
     return result
   })
 }

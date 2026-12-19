@@ -7,6 +7,7 @@ import { account, connect } from './account'
 import { HttpError, useApp } from './store'
 import {
   goalBatchIssue,
+  fallbackNote,
   type GoalStep,
   type Proposal,
   type Draft,
@@ -52,7 +53,7 @@ export default function Assistant() {
   const [mode, setMode] = useState<{ revision: string; enabled: boolean }>()
   const available = data.model !== '本地规则' && !data.model.startsWith('免费 · 本地模型')
   const showThought = available && (mode?.revision === data.aiRevision ? mode.enabled : shared)
-  const backup = account.providers.find((p) => p.id === 'public')?.backup
+  const service = account.providers.find((p) => p.id === 'public')
   const [quota, setQuota] = useState('')
   useEffect(() => {
     if (!chat || !shared || thinking) return
@@ -545,7 +546,7 @@ export default function Assistant() {
                   <small>
                     {showThought ? '思考可能增加耗时和用量。' : '请核对日期与时间。'}
                     {shared
-                      ? '消息和草稿标题经向晴发送至智谱' + (backup ? '，限流或超时转至百炼。' : '。')
+                      ? '消息和草稿标题经向晴发送至智谱' + fallbackNote(service) + '。'
                       : data.model !== '本地规则'
                         ? '消息与待确认任务名称会发给所选服务。'
                         : '当前使用本地规则，不调用外部模型。'}

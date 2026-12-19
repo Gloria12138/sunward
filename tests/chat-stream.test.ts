@@ -30,9 +30,11 @@ test('分块的中文思考、回复、用量分离，中途断流不提交残�
   expect((await replyParts(res)).thought).toBe('时间与频率')
   await expect(collectStream(stream(thought + final), () => {})).rejects.toThrow('中断')
 })
-test('智谱和百炼仅在启用思考时请求流式输出，并保留结算用量', async () => {
+test('智谱、DeepSeek 和百炼在启用思考时请求流式输出，并保留结算用量', async () => {
   for (const [id, model] of [
     ['zhipu', 'glm-4.7-flash'],
+    ['zhipu', 'glm-4.6v-flash'],
+    ['deepseek', 'deepseek-flash'],
     ['bailian', 'qwen3.7-flash'],
   ]) {
     let charged = 0
@@ -44,8 +46,9 @@ test('智谱和百炼仅在启用思考时请求流式输出，并保留结算�
       request: async (_, init) => {
         const body = JSON.parse(String(init?.body))
         expect(body.stream).toBe(true)
-        if (id === 'zhipu') expect(body.thinking.type).toBe('enabled')
-        else expect(body.stream_options.include_usage).toBe(true)
+        if (id !== 'bailian') expect(body.thinking.type).toBe('enabled')
+        if (id !== 'zhipu') expect(body.stream_options.include_usage).toBe(true)
+        if (id === 'deepseek') expect(body.reasoning_effort).toBe('low')
         return stream(thought + final + event({ usage }) + 'data: [DONE]\n')
       },
       settle: async (u) => {

@@ -3,10 +3,11 @@ import { join } from 'node:path'
 import { platformFor } from '../shared/domestic.ts'
 import type { AIProvider } from '../shared/domain.ts'
 import type { Connection } from '../shared/chat.ts'
+import { InterruptedStream } from '../shared/chatStream.ts'
 import { error } from './db.ts'
-import { quota, reserveBackup, type AIIdentity } from './aiQuota.ts'
+import { enabled, quota, reserveBackup, type AIIdentity, type PaidVendor } from './aiQuota.ts'
 
-type Vendor = 'zhipu' | 'bailian'
+type Vendor = 'zhipu' | PaidVendor
 function secret(vendor: Vendor) {
   const dir = process.env.SUNWARD_AI_DIR
   if (dir) {
@@ -18,61 +19,105 @@ function secret(vendor: Vendor) {
   }
   return process.env['SUNWARD_' + vendor.toUpperCase() + '_KEY']?.trim() || ''
 }
+
+const paid = ['deepseek', 'bailian'] as const
+const names = { zhipu: '智谱', deepseek: 'DeepSeek', bailian: '百炼' }
+const models = { deepseek: 'deepseek-flash', bailian: 'qwen3.7-flash' }
+
+function backups() {
+  return paid.filter((id) => enabled(id) && secret(id))
+}
 export function publicProvider(): AIProvider | undefined {
   if (!secret('zhipu')) return
+  const available = backups()
   return {
     id: 'public',
     name: '向晴免费 AI',
     url: '',
     model: 'GLM-4.7-Flash',
-    backup: !!secret('bailian') && Number(process.env.SUNWARD_AI_BUDGET ?? 30) > 0,
+    backup: available.length > 0,
+    backups: available.map((id) => names[id]),
   }
 }
-class Limited extends Error {}
 
-// The browser supplies task data only. Choose both endpoints and models on the server.
+class Unavailable extends Error {
+  constructor(readonly status = 503) {
+    super('服务暂不可用')
+  }
+}
+
+type Route = { id: Vendor; model: string; timeout: number }
+function routes(vision: boolean, thinking: boolean) {
+  const list: Route[] = []
+  // The vision model also accepts text. Never send images to the text-only model.
+  if (!vision) list.push({ id: 'zhipu', model: 'glm-4.7-flash', timeout: thinking ? 30000 : 18000 })
+  list.push({ id: 'zhipu', model: 'glm-4.6v-flash', timeout: vision ? 26000 : thinking ? 18000 : 12000 })
+  for (const id of backups())
+    list.push({ id, model: models[id], timeout: thinking || vision ? 30000 : 24000 })
+  return list
+}
+
+async function attempt<T>({ id, model, timeout }: Route, call: (service: Connection) => Promise<T>) {
+  const apiKey = secret(id)
+  if (!apiKey) throw new Unavailable()
+  const provider = platformFor(id)!
+  const settle = id === 'zhipu' ? undefined : await reserveBackup(id)
+  const request: typeof fetch = async (url, init) => {
+    const deadline = AbortSignal.timeout(timeout)
+    let response: Response
+    try {
+      response = await fetch(url, {
+        ...init,
+        signal: init?.signal ? AbortSignal.any([init.signal, deadline]) : deadline,
+      })
+    } catch (err) {
+      if (err instanceof TypeError || deadline.aborted) throw new Unavailable()
+      throw err
+    }
+    const status = response.status
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => {})
+      if (status >= 400 && status < 500 && status !== 408) await settle?.(null)
+      // Switch on upstream capacity, unavailable credentials/model or outage.
+      // Input validation and content-policy rejections must not trigger paid retries.
+      if ([401, 402, 404, 408, 429].includes(status) || status >= 500) throw new Unavailable(status)
+    }
+    return response
+  }
+  return call({ id, name: provider.name, url: provider.url, model, apiKey, request, settle })
+}
+
+// The browser controls neither the routing order nor the upstream credentials.
 export async function publicAI<T>(
   identity: AIIdentity,
   vision: boolean,
   call: (service: Connection) => Promise<T>,
   thinking = false,
 ) {
-  const primary = secret('zhipu')
-  if (!primary) throw error('公共 AI 暂未开启', 503)
+  if (!secret('zhipu')) throw error('公共 AI 暂未开启', 503)
   await quota(identity, true)
-  const attempt = async (id: Vendor, model: string, apiKey: string) => {
-    const provider = platformFor(id)!
-    const settle = id === 'bailian' ? await reserveBackup() : undefined
-    const request: typeof fetch = async (url, init) => {
-      const timeout = AbortSignal.timeout(
-        id === 'bailian' ? 45000 : thinking ? 30000 : vision ? 26000 : 18000,
-      )
-      const response = await fetch(url, {
-        ...init,
-        signal: init?.signal ? AbortSignal.any([init.signal, timeout]) : timeout,
-      })
-      if (response.status === 429) {
-        await response.body?.cancel()
-        throw new Limited()
-      }
-      return response
-    }
-    const value = await call({ id, name: provider.name, url: provider.url, model, apiKey, request, settle })
-    return { value, engine: id === 'zhipu' ? '智谱 · ' + model : '百炼 · ' + model + '（自动切换）' }
-  }
-  try {
+  let limited = false
+  let zhipuUnavailable = false
+  for (const [index, route] of routes(vision, thinking).entries()) {
+    if (zhipuUnavailable && route.id === 'zhipu') continue
     try {
-      return await attempt('zhipu', vision ? 'glm-4.6v-flash' : 'glm-4.7-flash', primary)
-    } catch (e) {
-      if (!(e instanceof Limited) && (e as Error).name !== 'TimeoutError') throw e
-      const backup = secret('bailian')
-      if (!backup) throw e
-      return await attempt('bailian', 'qwen3.7-flash', backup)
+      const value = await attempt(route, call)
+      return { value, engine: names[route.id] + ' · ' + route.model + (index ? '（自动切换）' : '') }
+    } catch (err) {
+      if ((err as { statusCode?: number }).statusCode === 429) throw error('已超出限制', 429)
+      if (err instanceof Unavailable) {
+        if (route.id === 'zhipu' && [401, 402].includes(err.status)) zhipuUnavailable = true
+        limited = err.status === 429
+        continue
+      }
+      if (err instanceof InterruptedStream || (err as Error).name === 'TimeoutError') {
+        limited = false
+        continue
+      }
+      // Never relay provider headers, request bodies, or original errors.
+      throw error('公共模型暂不可用', 502)
     }
-  } catch (e) {
-    if (e instanceof Limited || (e as { statusCode?: number }).statusCode === 429)
-      throw error('已超出限制', 429)
-    // Never relay provider errors, response headers or request details.
-    throw error('公共模型暂不可用', 502)
   }
+  if (limited) throw error('已超出限制', 429)
+  throw error('公共模型暂不可用', 502)
 }
