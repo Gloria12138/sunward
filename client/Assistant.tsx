@@ -1,8 +1,17 @@
+import { GoalPreview } from './GoalPreview'
 import AISettingsButton from './AISettings'
 import { useState, useRef, useEffect } from 'react'
 import { ask } from './model'
 import { HttpError, useApp } from './store'
-import { type Proposal, type Draft, frequencies, preview, dateLabel } from '../shared/domain'
+import {
+  goalBatchIssue,
+  type GoalStep,
+  type Proposal,
+  type Draft,
+  frequencies,
+  preview,
+  dateLabel,
+} from '../shared/domain'
 import { Button, IconButton, Tag } from './ui'
 import { Schedule } from './Editors'
 import {
@@ -18,6 +27,7 @@ import {
   ShieldCheck,
 } from 'lucide-react'
 const examples = [
+  '帮我创建几个目标：创业项目、健康（每天散步30分钟）、学习',
   '从明天起，每天晚上七点健身一小时',
   '明天下午三点改简历 30 分钟',
   '每天早上散步半小时，周一三五学习 Java 一小时',
@@ -37,14 +47,30 @@ export default function Assistant() {
     end = useRef<HTMLDivElement>(null)
   const ctrl = useRef<AbortController | null>(null)
   const lastService = useRef(data.aiRevision)
+  const [selected, select] = useState(new Set<GoalStep>())
   const drafts = proposal.items
+  const goals = proposal.goals ?? []
+  const suggestions = goals.flatMap((g) => g.steps)
+  const chosen = suggestions.filter((step) => selected.has(step))
+  const batch = goals.map(({ steps, ...g }) => ({ ...g, steps: steps.filter((step) => selected.has(step)) }))
+  const issue = goalBatchIssue(batch, data.goals)
+  const firstGoal = useRef<HTMLDivElement>(null)
+  function updateGoals(next: typeof goals) {
+    propose({ ...proposal, goals: next })
+    warn('')
+  }
+  function choose(steps: Set<GoalStep>) {
+    select(steps)
+    warn('')
+  }
   const goalFor = (d: Draft) =>
     data.goals.find((g) => !g.archived && g.id === d.goal && g.category === d.category)
   const needsGoal = drafts.some((d) => !goalFor(d))
   useEffect(() => {
     if (chat) {
       if (editing < 0) ref.current?.focus()
-      end.current?.scrollIntoView({ block: 'nearest' })
+      if (goals.length && !thinking) firstGoal.current?.scrollIntoView({ block: 'start' })
+      else end.current?.scrollIntoView({ block: 'nearest' })
     }
   }, [chat, proposal.id, messages.length, editing, thinking])
   useEffect(() => {
@@ -76,6 +102,7 @@ export default function Assistant() {
         c.signal,
       )
       if (c.signal.aborted) return
+      select(new Set())
       propose(answer)
       add([...history, text, answer.message])
       if (!chat) notify('助手已准备好草稿')
@@ -106,6 +133,25 @@ export default function Assistant() {
   async function confirmItems(allowSimilar = false) {
     warn('')
     try {
+      if (goals.length) {
+        if (issue) throw new Error(issue)
+        const message =
+          '已创建 ' + goals.length + ' 个目标' + (chosen.length ? ' 和 ' + chosen.length + ' 项安排' : '')
+        const result = await save(
+          'createGoals',
+          { items: batch, allowSimilar },
+          message,
+          undefined,
+          proposal.id,
+        )
+        go(0, result.ids[0])
+        add([...messages.slice(0, -1), message + '。可以在目标看板查看。'])
+        propose(blank)
+        select(new Set())
+        mark(true)
+        setChat(false)
+        return
+      }
       if (needsGoal) throw new Error('请为每项安排选择关联目标')
       await save(
         'create',
@@ -189,7 +235,7 @@ export default function Assistant() {
                 <AISettingsButton compact />
               </div>
               <div className="bubble answer">
-                想安排点什么？可以一次说几件事，或跟我聊聊今天。确认之前，我会把安排留在这里。
+                想创建目标，还是安排任务？一次可以说好几件事，确认后才会保存。
               </div>
               {!messages.length && (
                 <div className="exampleList">
@@ -206,12 +252,22 @@ export default function Assistant() {
                   {m}
                 </div>
               ))}
+              <div ref={firstGoal} />
               {proposal.engine && !thinking && <div className="hint mb-2">本次处理 · {proposal.engine}</div>}
               {thinking && (
                 <div className="row hint" role="status">
                   <LoaderCircle className="animate-spin" />
                   正在整理你的话…
                 </div>
+              )}
+              {!thinking && !!goals.length && (
+                <GoalPreview
+                  goals={goals}
+                  change={updateGoals}
+                  selected={selected}
+                  choose={choose}
+                  busy={busy}
+                />
               )}
               {!thinking &&
                 drafts.map((v, i) => (
@@ -265,7 +321,7 @@ export default function Assistant() {
                     {v.next && <div className="aiStep">第一步　{v.next}</div>}
                   </div>
                 ))}
-              {warning && (
+              {!goals.length && warning && (
                 <div className="warning" role="alert">
                   {warning}
                 </div>
@@ -278,6 +334,47 @@ export default function Assistant() {
               <div ref={end} />
             </div>
             <div className="composer">
+              {goals.length > 0 && !thinking && (
+                <>
+                  {suggestions.length > 0 && (
+                    <label className="goalOptions">
+                      <input
+                        type="checkbox"
+                        checked={chosen.length === suggestions.length}
+                        disabled={busy}
+                        onChange={(e) => choose(new Set(e.target.checked ? suggestions : []))}
+                      />
+                      同时创建全部安排
+                      <span className="hint">
+                        {chosen.length
+                          ? '已选 ' + chosen.length + ' / ' + suggestions.length + ' 项'
+                          : '当前只建目标'}
+                      </span>
+                    </label>
+                  )}
+                  {(issue || warning) && (
+                    <div role="alert" className="warning">
+                      {issue || warning}
+                    </div>
+                  )}
+                  <div className="row between">
+                    <Button variant="ghost" size="sm" disabled={busy} onClick={() => updateGoals([])}>
+                      放弃草稿
+                    </Button>
+                    <Button
+                      busy={busy}
+                      disabled={!!issue}
+                      variant="default"
+                      onClick={() => confirmItems(warning.startsWith('已有相似安排'))}
+                    >
+                      <Check />
+                      {warning.startsWith('已有相似安排')
+                        ? '仍然创建'
+                        : '确认创建 ' + goals.length + ' 个目标'}
+                    </Button>
+                  </div>
+                </>
+              )}
               {!thinking && !!drafts.length && (
                 <div className="row between">
                   <Button variant="ghost" size="sm" onClick={() => revise([])}>
@@ -294,41 +391,45 @@ export default function Assistant() {
                   </Button>
                 </div>
               )}
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  send(sentence)
-                }}
-              >
-                <textarea
-                  ref={ref}
-                  rows={2}
-                  maxLength={1000}
-                  placeholder={drafts.length ? '继续调整，例如“健身改成周一三五”' : '告诉我想做的事…'}
-                  value={sentence}
-                  onChange={(e) => setText(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+              {!goals.length && (
+                <>
+                  <form
+                    onSubmit={(e) => {
                       e.preventDefault()
                       send(sentence)
-                    }
-                  }}
-                />
-                <IconButton
-                  variant="default"
-                  disabled={!sentence.trim() || thinking}
-                  type="submit"
-                  label="发送"
-                >
-                  <ArrowUp />
-                </IconButton>
-              </form>
-              <small>
-                请核对日期与时间。
-                {data.model !== '本地规则'
-                  ? '消息与待确认任务名称会发给所选服务。'
-                  : '当前使用本地规则，不调用外部模型。'}
-              </small>
+                    }}
+                  >
+                    <textarea
+                      ref={ref}
+                      rows={2}
+                      maxLength={1000}
+                      placeholder={drafts.length ? '继续调整，例如“健身改成周一三五”' : '告诉我想做的事…'}
+                      value={sentence}
+                      onChange={(e) => setText(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                          e.preventDefault()
+                          send(sentence)
+                        }
+                      }}
+                    />
+                    <IconButton
+                      variant="default"
+                      disabled={!sentence.trim() || thinking}
+                      type="submit"
+                      label="发送"
+                    >
+                      <ArrowUp />
+                    </IconButton>
+                  </form>
+                  <small>
+                    请核对日期与时间。
+                    {data.model !== '本地规则'
+                      ? '消息与待确认任务名称会发给所选服务。'
+                      : '当前使用本地规则，不调用外部模型。'}
+                  </small>
+                </>
+              )}
             </div>
           </>
         )}

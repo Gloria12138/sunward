@@ -76,11 +76,16 @@ export type Goal = Static<typeof goalSchema> & { position?: number; completedOn?
 export type GoalInput = Pick<Goal, 'name' | 'category' | 'metric'>
 export const goalNameKey = (value: string) =>
   value.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase()
-export function goalBatchIssue(items: GoalInput[], goals: Goal[]) {
+export function goalBatchIssue(items: (GoalInput & { steps?: GoalStep[] })[], goals: Goal[]) {
+  if (items.length > 50) return '一次最多创建 50 个目标。'
+  if (items.reduce((n, g) => n + (g.steps?.length ?? 0), 0) > 15)
+    return '一次最多附带 15 项安排，请减少安排或只创建目标。'
   const names = new Set(goals.filter((g) => !g.archived).map((g) => goalNameKey(g.name)))
   for (const item of items) {
     const key = goalNameKey(item.name)
     if (!key) return '请填写自定义目标的名称，或移除空白目标。'
+    if (item.name.length > 120 || item.metric.length > 200)
+      return '目标名称最多 120 个字，描述最多 200 个字。'
     if (names.has(key)) return '「' + item.name.trim() + '」已存在，请换个名称或取消重复选择。'
     names.add(key)
   }
@@ -242,7 +247,15 @@ export const sameSchedule = (a: Draft, b: Draft) =>
   a.time === b.time &&
   a.days.join() === b.days.join() &&
   (!a.days.length ? a.day === b.day : (!a.end || a.end >= b.day) && (!b.end || b.end >= a.day))
-export type Proposal = { id: string; items: Draft[]; message: string; engine: string }
+export type GoalStep = Omit<Draft, 'category' | 'goal'>
+export type GoalSuggestion = GoalInput & { steps: GoalStep[] }
+export type Proposal = {
+  goals?: GoalSuggestion[]
+  id: string
+  items: Draft[]
+  message: string
+  engine: string
+}
 export const idSchema = id
 export const payloads = {
   ...lifePayloads,
@@ -252,7 +265,16 @@ export const payloads = {
     steps: T.Array(T.Pick(draftSchema, ['day', 'name', 'minutes', 'next']), { minItems: 1, maxItems: 15 }),
   }),
   createGoals: T.Object({
-    items: T.Array(T.Pick(goalSchema, ['name', 'category', 'metric']), { minItems: 1, maxItems: 50 }),
+    items: T.Array(
+      T.Object({
+        name,
+        category,
+        metric: goalSchema.properties.metric,
+        steps: T.Optional(T.Array(T.Omit(draftSchema, ['goal', 'category']), { maxItems: 15 })),
+      }),
+      { minItems: 1, maxItems: 50 },
+    ),
+    allowSimilar: T.Optional(T.Boolean()),
   }),
   completeGoal: T.Object({ id, note: T.String({ maxLength: 1000 }) }),
   orderGoals: T.Object({

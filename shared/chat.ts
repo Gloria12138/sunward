@@ -1,3 +1,4 @@
+import { goalList } from './goalChat.ts'
 import { completion, replyText } from './completion.ts'
 import { DateTime } from 'luxon'
 import {
@@ -8,6 +9,8 @@ import {
   today,
   date,
   type Goal,
+  type GoalStep,
+  type Proposal,
   type AIProvider,
   type Draft,
   type Payload,
@@ -28,6 +31,18 @@ const hours =
   /(凌晨|早晨|早上|上午|中午|下午|晚上|傍晚|今晚|明晚|明早|晚|早)?\s*([一二两三四五六七八九十零\d]{1,3})\s*(?:点|时(?!间)|:|：)(半|一刻|三刻|[一二三四五六七八九十零\d]{1,3}分?(?!钟))?/
 const lengthRx =
   /(一个半|一半|半|[\d.零一二两三四五六七八九十]+)\s*个?\s*(小时|钟头|分钟|min(?:s)?\b|h\b|分(?!钟|析))/i
+// Canonicalize numeric weekday lists before splitting on punctuation or parsing durations.
+function weekdays(text: string) {
+  return text.replace(
+    /((?:每个?|下|本|这)?(?:周|星期|礼拜))\s*([1-7一二三四五六日天](?:\s*[、,，和及至到-]\s*[1-7一二三四五六日天])*)(?![0-9点时分:：])/g,
+    (_, prefix: string, days: string) =>
+      prefix +
+      days
+        .replace(/\s/g, '')
+        .replace(/[1-7]/g, (n) => '一二三四五六日'[+n - 1])
+        .replace(/[,，]/g, '、'),
+  )
+}
 const weekdayRx =
   /(?:每个?|下|本|这)?(?:周|星期|礼拜)([一二三四五六日天](?:[、和及至到,，-]?[一二三四五六日天])*)/
 const exact = /(\d{1,2})月(\d{1,2})[日号]?/
@@ -109,6 +124,7 @@ function guess(s: string) {
   return words.findIndex((r) => r.test(s))
 }
 export function extract(s: string, base: Draft, day = today()) {
+  s = weekdays(s)
   const d = { ...base }
   const sec = s.match(lengthRx)
   if (sec) {
@@ -253,15 +269,58 @@ export async function checkModel(connection: Connection) {
 }
 export const interpret = (input: Payload<'chat'>, connection: Connection) =>
   understand(input, split(input.text), connection)
+export function goalSteps(metric: string, day = today()): GoalStep[] {
+  const result: GoalStep[] = []
+  for (const raw of weekdays(metric).split(
+    /[，,；;。\n]|(?<![一二三四五六日天])、|、(?![一二三四五六日天])/,
+  )) {
+    const source = raw.trim()
+    const name = title(source)
+    if (
+      !name ||
+      name.length > 120 ||
+      (/每周|每星期/.test(source) && !weekdayRx.test(source) && !source.includes('周末'))
+    )
+      continue
+    const { goal, category, ...schedule } = extract(source, empty(day), day)
+    result.push({ ...schedule, name })
+  }
+  return result
+}
+function goalCategory(s: string) {
+  if (/博主|自媒体|创业|创作|工作|事业|视频/.test(s)) return 1
+  if (/健康|体能|减脂|养生/.test(s)) return 3
+  const category = guess(s)
+  return category === -1 ? 4 : category
+}
 export async function converse(
   input: Payload<'chat'>,
   goals: Goal[],
   connection?: Connection,
   infer?: () => Promise<Meaning>,
-) {
-  const text = input.text.trim(),
-    parts = split(text),
-    day = today()
+): Promise<Omit<Proposal, 'id'>> {
+  const day = today()
+  // Explicit goal lists are authoritative, including for task-only and offline providers.
+  const requested = goalList(input.text, goalCategory)
+  if (requested) {
+    const goals = requested.map((g) => ({ ...g, steps: goalSteps(g.metric, day) }))
+    const count = goals.length
+    return {
+      items: [],
+      goals,
+      engine: '本地规则 · 目标识别',
+      message: count
+        ? '整理出 ' +
+          count +
+          ' 个目标。' +
+          (goals.some((g) => g.steps.length)
+            ? '括号里的内容已保留为描述，也可以一并创建下方的安排。'
+            : '确认后会加入目标看板。')
+        : '请补充目标名称并检查括号，例如“创建目标：健康（每天散步30分钟）、学习”。',
+    }
+  }
+  const text = weekdays(input.text.trim()),
+    parts = split(text)
   let meaning: Meaning | undefined,
     engine = connection ? connection.name + ' · ' + connection.model : '本地规则'
   if (connection)

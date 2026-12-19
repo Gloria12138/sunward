@@ -89,9 +89,13 @@ function apply(s: State, op: Operation) {
     case 'createGoals': {
       const issue = goalBatchIssue(v.items, s.goals)
       if (issue) throw new HttpError(issue, 409)
-      for (const { name, metric, category } of v.items) {
-        s.goals.push({ id: id(), name: name.trim(), metric: metric.trim(), category, archived: false })
+      const drafts: Draft[] = []
+      for (const { name, metric, category, steps } of v.items) {
+        const goal = id()
+        s.goals.push({ id: goal, name: name.trim(), metric: metric.trim(), category, archived: false })
+        for (const step of steps ?? []) drafts.push({ ...step, category, goal })
       }
+      if (drafts.length) apply(s, { kind: 'create', input: { items: drafts, allowSimilar: v.allowSimilar } })
       break
     }
     case 'goal': {
@@ -233,6 +237,7 @@ export function demoRequest(kind: string, input: unknown, key: string) {
     undo = undefined
     return {}
   }
+  const previousCount = state.goals.length
   const next = structuredClone(state)
   apply(next, { kind, input: structuredClone(input) } as Operation)
   undo = [
@@ -250,5 +255,9 @@ export function demoRequest(kind: string, input: unknown, key: string) {
     ? { key, before: state }
     : undefined
   state = next
-  return { command: undo?.key, ids: kind === 'startGoal' ? [next.goals.at(-1)!.id] : [] }
+  return {
+    command: undo?.key,
+    ids:
+      kind === 'startGoal' || kind === 'createGoals' ? next.goals.slice(previousCount).map((g) => g.id) : [],
+  }
 }

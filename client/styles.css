@@ -2303,3 +2303,47 @@ header h1 {
 .accessLimits p {
   margin-top: 3px;
 }
+
+.goalPreview .row strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.goalPreview .tag,
+.goalPreview button {
+  flex-shrink: 0;
+}
+.goalPreview p {
+  margin: 4px 0 8px;
+  overflow-wrap: anywhere;
+}
+.goalReviewEdit {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0;
+}
+.goalStep,
+.goalOptions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 9px 0;
+  font-size: 13px;
+  cursor: pointer;
+}
+.goalStep {
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.goalStep small {
+  display: block;
+  color: var(--sub);
+  font-size: 12px;
+  margin-top: 2px;
+}
+.goalOptions {
+  padding: 0 0 12px;
+  flex-wrap: wrap;
+}
+.goalOptions span {
+  margin-left: auto;
+}

@@ -91,6 +91,26 @@ export async function command<K extends Command>(owner: string, id: string, kind
       change('plan', p.id, old, p.version)
       if (t) change('task', t.id, undefined, t.version)
     }
+    const createItems = async (input: Payload<'create'>) => {
+      for (const [idx, item] of input.items.entries()) {
+        validate(item)
+        if (!input.allowSimilar) {
+          const old = item.days.length
+            ? s.plans.filter((p) => !p.paused && !p.deleted)
+            : s.tasks.filter((t) => !t.deleted && !t.skipped)
+          if ([...old, ...input.items.slice(0, idx)].some((x) => sameSchedule(x, item)))
+            throw error('已有相似安排「' + item.name + '」，仍要创建吗？', 409)
+        }
+        const key = randomUUID()
+        if (item.days.length) await savePlan({ ...item, id: key, paused: false, deleted: false, version: 0 })
+        else
+          await saveTask({
+            ...newTask(item, key, Date.now() + idx),
+            jobId: input.jobId,
+            status: input.status || 0,
+          })
+      }
+    }
     switch (kind) {
       case 'mood':
         await saveMood(tx, owner, value as Payload<'mood'>)
@@ -225,10 +245,11 @@ export async function command<K extends Command>(owner: string, id: string, kind
         break
       }
       case 'createGoals': {
-        const { items } = value as Payload<'createGoals'>
+        const { items, allowSimilar } = value as Payload<'createGoals'>
         const issue = goalBatchIssue(items, s.goals)
         if (issue) throw error(issue, 409)
-        for (const { name, metric, category } of items) {
+        const drafts: Payload<'create'>['items'] = []
+        for (const { name, metric, category, steps } of items) {
           const g: Goal = {
             id: randomUUID(),
             name: name.trim(),
@@ -237,8 +258,11 @@ export async function command<K extends Command>(owner: string, id: string, kind
             archived: false,
           }
           await putGoal(tx, owner, g)
+          s.goals.push(g)
           changes.push({ kind: 'goal', id: g.id, after: g, removeOnUndo: true })
+          for (const step of steps ?? []) drafts.push({ ...step, category, goal: g.id })
         }
+        await createItems({ items: drafts, allowSimilar })
         break
       }
       case 'goal': {
@@ -269,25 +293,7 @@ export async function command<K extends Command>(owner: string, id: string, kind
           (input.items.some((i) => i.days.length > 0) || !(await findRecord(tx, owner, 'job', input.jobId)))
         )
           throw error('岗位已移除，或该任务设置了重复。请创建单次任务。', 409)
-        for (const [idx, item] of input.items.entries()) {
-          validate(item)
-          if (!input.allowSimilar) {
-            const old = item.days.length
-              ? s.plans.filter((p) => !p.paused && !p.deleted)
-              : s.tasks.filter((t) => !t.deleted && !t.skipped)
-            if ([...old, ...input.items.slice(0, idx)].some((x) => sameSchedule(x, item)))
-              throw error('已有相似安排「' + item.name + '」，仍要创建吗？', 409)
-          }
-          const key = randomUUID()
-          if (item.days.length)
-            await savePlan({ ...item, id: key, paused: false, deleted: false, version: 0 })
-          else
-            await saveTask({
-              ...newTask(item, key, Date.now() + idx),
-              jobId: input.jobId,
-              status: input.status || 0,
-            })
-        }
+        await createItems(input)
         break
       }
       case 'task': {
@@ -331,6 +337,7 @@ export async function command<K extends Command>(owner: string, id: string, kind
         ).rows[0]
         const edits = row?.changes as Change[] | null
         if (!edits?.length) throw error('该操作已撤销或超时', 409)
+        let afterSteps: Awaited<ReturnType<typeof readSpace>> | undefined
         for (const x of [...edits].reverse()) {
           const table =
             x.kind === 'task' ? s.tasks : x.kind === 'plan' ? s.plans : x.kind === 'goal' ? s.goals : []
@@ -351,7 +358,9 @@ export async function command<K extends Command>(owner: string, id: string, kind
             if (stamp(cur) !== stamp(x.after)) throw error('目标已更新', 409)
             if (x.removeOnUndo) {
               // Steps created in the same transaction have already been undone in reverse order.
-              const current = edits.some((c) => c.kind === 'task') ? await readSpace(tx, owner) : s
+              const current = edits.some((c) => c.kind === 'task' || c.kind === 'plan')
+                ? (afterSteps ??= await readSpace(tx, owner))
+                : s
               if (goalHasLinks(current, x.id)) throw error('目标已有新关联，无法撤销', 409)
               await tx.execute(sql`DELETE FROM sw_goals WHERE owner=${owner} AND id=${x.id}`)
               continue
