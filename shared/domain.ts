@@ -251,6 +251,7 @@ export const sameSchedule = (a: Draft, b: Draft) =>
 export type GoalStep = Omit<Draft, 'category' | 'goal'>
 export type GoalSuggestion = GoalInput & { steps: GoalStep[] }
 export type Proposal = {
+  thought?: string
   goals?: GoalSuggestion[]
   id: string
   items: Draft[]

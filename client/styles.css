@@ -1063,6 +1063,72 @@ textarea {
   margin-left: auto;
   border-bottom-right-radius: 3px;
 }
+.chatMessage .bubble { margin-bottom: 0; }
+.messageActions {
+  justify-content: space-between;
+  margin: 1px 0 10px;
+}
+.messageActions .hint { font-size: 12px; }
+.myActions { justify-content: flex-end; }
+.messageActions .btn, .thoughtBox .btn {
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
+}
+.thoughtBox {
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--paper);
+  margin-bottom: 10px;
+}
+.thoughtBox > .btn {
+  position: absolute;
+  right: 6px;
+  top: 3px;
+}
+.thoughtBox summary, .thinkingMode {
+  display: flex;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--jade);
+  cursor: pointer;
+  gap: 7px;
+}
+.thoughtBox summary {
+  padding: 9px 14px;
+  margin-right: 38px;
+  min-height: 38px;
+  list-style: none;
+}
+.thoughtBox summary::-webkit-details-marker { display: none; }
+.thoughtBox details:not([open]) .foldThought { transform: rotate(-90deg); }
+.thoughtText {
+  white-space: pre-wrap;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--sub);
+  margin: 0 14px 12px 20px;
+  padding-left: 10px;
+  max-height: min(24dvh, 188px);
+  overflow-y: auto;
+  border-left: 2px solid var(--line);
+  user-select: text;
+}
+.thinkingMode {
+  font-size: 12px;
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  color: var(--sub);
+  padding: 6px 10px;
+}
+.thinkingMode[aria-pressed=true] {
+  border-color: color-mix(in srgb, var(--jade) 36%, transparent);
+  background: var(--tint);
+  color: var(--jade);
+}
+.chatPanel .thinkingMode svg, .thoughtBox svg, .messageActions svg { width: 15px; height: 15px; }
 .exampleList button {
   width: 100%;
   padding: 12px 10px;
@@ -1151,6 +1217,18 @@ textarea {
   border: 1px solid var(--line);
   margin-top: 9px;
   background: var(--canvas);
+}
+.composer .thinkingMode {
+  margin-right: auto;
+}
+.composer form:has(.thinkingMode) {
+  display: grid;
+  grid-template-columns: 1fr 34px;
+  align-items: center;
+}
+.composer form:has(.thinkingMode) textarea {
+  grid-column: 1 / -1;
+  min-height: 40px;
 }
 .composer form:focus-within {
   border-color: var(--jade);

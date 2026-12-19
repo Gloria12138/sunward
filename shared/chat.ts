@@ -1,6 +1,7 @@
 import { goalList } from './goalChat.ts'
 import { coordinated, destination, enumerated, taskRequest } from './taskRequest.ts'
-import { completion, replyText } from './completion.ts'
+import { completion, replyParts } from './completion.ts'
+import type { ThoughtListener } from './chatStream.ts'
 import { DateTime } from 'luxon'
 import {
   every,
@@ -16,7 +17,12 @@ import {
   type Draft,
   type Payload,
 } from './domain.ts'
-export type Connection = AIProvider & { apiKey: string; request?: typeof fetch }
+export type Connection = AIProvider & {
+  apiKey: string
+  request?: typeof fetch
+  onThought?: ThoughtListener
+  settle?: (usage?: { prompt_tokens: number; completion_tokens: number }) => Promise<void>
+}
 const zh = '零一二三四五六七八九'
 function number(x: string) {
   if (!x) return 0
@@ -216,6 +222,7 @@ const shape = {
   required: ['intent', 'reply', 'items'],
 }
 export type Meaning = {
+  thought?: string
   engine?: string
   intent: 'tasks' | 'chat'
   reply: string
@@ -256,10 +263,11 @@ async function understand(input: Payload<'chat'>, parts: string[], connection: C
           ? { type: 'json_schema', json_schema: { name: 'task', strict: true, schema: shape } }
           : { type: 'json_object' },
     },
-    AbortSignal.timeout(30000),
+    AbortSignal.timeout(connection.onThought ? 50000 : 30000),
   )
   if (!r.ok) throw Object.assign(Error('model unavailable'), { upstream: r.status })
-  const data = JSON.parse(await replyText(r))
+  const { text, thought } = await replyParts(r)
+  const data = JSON.parse(text)
   if (
     !['tasks', 'chat'].includes(data.intent) ||
     !Array.isArray(data.items) ||
@@ -272,6 +280,7 @@ async function understand(input: Payload<'chat'>, parts: string[], connection: C
   // Ignore untrusted extra fields, including model-supplied routing labels.
   return {
     intent: data.intent,
+    ...(connection.onThought && thought ? { thought } : {}),
     reply: data.reply,
     items: data.items
       .slice(0, 12)
@@ -358,7 +367,12 @@ export async function converse(
       text,
     ) ||
       (timed(text) && !title(text)))
-  const reply = (message: string, items: Draft[] = []) => ({ message, items, engine })
+  const reply = (message: string, items: Draft[] = []) => ({
+    message,
+    items,
+    engine,
+    ...(meaning?.thought ? { thought: meaning.thought } : {}),
+  })
   if (correction) {
     engine = '本地规则 · 调整草稿'
     const list = structuredClone(input.items)

@@ -3,7 +3,13 @@ import { sql } from 'drizzle-orm'
 import { db, error, lock } from './db.ts'
 import { publicLimits, today } from '../shared/domain.ts'
 
-export function quota(identity: string, charge = false, now = Date.now()) {
+// Only an authenticated server session can supply this marker. Never parse it from JSON.
+export const unlimitedAI = Symbol('unlimitedAI')
+export type AIIdentity = string | typeof unlimitedAI
+export const unlimitedQuota = { unlimited: true, daily: null, rpm: null, dayLeft: null, minuteLeft: null }
+
+export async function quota(identity: AIIdentity, charge = false, now = Date.now()) {
+  if (identity === unlimitedAI) return unlimitedQuota
   const day = today()
   const subject = createHash('sha256')
     .update(day + ':' + identity)

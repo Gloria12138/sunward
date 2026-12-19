@@ -4,6 +4,7 @@ import { approved } from '../shared/domestic'
 import { seal, unseal } from './vault'
 import type { AIProvider, AISettings, Payload, Goal } from '../shared/domain'
 import { checkModel, converse, type Connection } from '../shared/chat'
+import type { ThoughtListener } from '../shared/chatStream'
 import { account, space, local, storage, connect, HttpError } from './account'
 
 let temporaryKey = ''
@@ -131,7 +132,12 @@ export async function configure(
   } else local.setItem(name(), JSON.stringify(saved))
   return '助手配置已更新'
 }
-export async function ask(input: Payload<'chat'>, goals: Goal[], signal: AbortSignal) {
+export async function ask(
+  input: Payload<'chat'>,
+  goals: Goal[],
+  signal: AbortSignal,
+  onThought?: ThoughtListener,
+) {
   const { connection: c, revision } = await read()
   if (revision !== input.revision) throw new HttpError('配置已改变，请核对当前服务后再发送。', 409)
   // The local service only needs the draft titles. Resolve goals and dates here.
@@ -144,14 +150,15 @@ export async function ask(input: Payload<'chat'>, goals: Goal[], signal: AbortSi
               text: input.text,
               history: input.history.slice(-4).map((x) => x.slice(0, 200)),
               titles: input.items.map((i) => i.name),
+              ...(c.id === 'public' && onThought ? { thinking: true } : {}),
             },
-            { signal: AbortSignal.any([signal, AbortSignal.timeout(52000)]) },
+            { signal: AbortSignal.any([signal, AbortSignal.timeout(onThought ? 82000 : 52000)]), onThought },
           )
       : undefined
   const reply = await converse(
     input,
     goals.filter((g) => !g.archived),
-    c.id === 'rules' ? undefined : c,
+    c.id === 'rules' ? undefined : { ...c, onThought },
     callback,
   )
   return { ...reply, id: crypto.randomUUID() }

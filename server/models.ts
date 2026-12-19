@@ -6,6 +6,7 @@ import { recognizeJob } from '../shared/jobAI.ts'
 import { interpret, type Connection } from '../shared/chat.ts'
 import { error } from './db.ts'
 import { publicProvider } from './publicAI.ts'
+import { unlimitedAI, unlimitedQuota, type AIIdentity } from './aiQuota.ts'
 import { platforms, origins } from '../shared/domestic.ts'
 import { localEndpoint } from '../shared/localEndpoint.ts'
 export { origins }
@@ -34,11 +35,11 @@ export const services = {
 const usage = new Map<string, { count: number; times: number[] }>()
 let day = '',
   busy = false
-export const infer = (identity: string, input: Payload<'chat'>) =>
+export const infer = (identity: AIIdentity, input: Payload<'chat'>) =>
   runLocal(identity, (c) => interpret(input, c))
-export const extractJD = (identity: string, text: string) =>
+export const extractJD = (identity: AIIdentity, text: string) =>
   runLocal(identity, (c) => recognizeJob(c, text, []))
-export const reviewLocal = (identity: string, input: ResumeInput) =>
+export const reviewLocal = (identity: AIIdentity, input: ResumeInput) =>
   runLocal(identity, (c) => reviewText(c, input, AbortSignal.timeout(90000)))
 function usageFor(identity: string, now: number) {
   if (!localURL) throw error('未启用本地模型', 503)
@@ -51,7 +52,9 @@ function usageFor(identity: string, now: number) {
   record.times = record.times.filter((t) => t > now - 60000)
   return record
 }
-export function localQuota(identity: string) {
+export function localQuota(identity: AIIdentity) {
+  if (!localURL) throw error('未启用本地模型', 503)
+  if (identity === unlimitedAI) return unlimitedQuota
   const record = usageFor(identity, Date.now())
   return {
     daily: services.daily,
@@ -60,14 +63,17 @@ export function localQuota(identity: string) {
     minuteLeft: Math.max(0, services.rpm - record.times.length),
   }
 }
-async function runLocal<T>(identity: string, call: (c: Connection) => Promise<T>) {
-  const now = Date.now()
-  const record = usageFor(identity, now)
-  if (record.count >= services.daily || record.times.length >= services.rpm || busy)
-    throw error('已超出限制', 429)
-  record.times.push(now)
-  record.count++
-  usage.set(identity, record)
+async function runLocal<T>(identity: AIIdentity, call: (c: Connection) => Promise<T>) {
+  if (!localURL) throw error('未启用本地模型', 503)
+  if (busy) throw error('已超出限制', 429)
+  if (identity !== unlimitedAI) {
+    const now = Date.now()
+    const record = usageFor(identity, now)
+    if (record.count >= services.daily || record.times.length >= services.rpm) throw error('已超出限制', 429)
+    record.times.push(now)
+    record.count++
+    usage.set(identity, record)
+  }
   busy = true
   try {
     return await call({

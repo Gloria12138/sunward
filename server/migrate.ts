@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS sw_users (
   owner text PRIMARY KEY REFERENCES sw_spaces, public_id text UNIQUE NOT NULL,
   username text UNIQUE NOT NULL, salt text NOT NULL, password_hash text NOT NULL
 );
+ALTER TABLE sw_users ADD COLUMN IF NOT EXISTS ai_unlimited boolean NOT NULL DEFAULT false;
 CREATE TABLE IF NOT EXISTS sw_sessions (
   digest text PRIMARY KEY, owner text NOT NULL REFERENCES sw_users ON DELETE CASCADE,
   expires timestamptz NOT NULL DEFAULT now()+interval '7 days'

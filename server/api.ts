@@ -1,4 +1,4 @@
-import Fastify, { type FastifyRequest } from 'fastify'
+import Fastify from 'fastify'
 import staticFiles from '@fastify/static'
 import { sql } from 'drizzle-orm'
 import { resolve } from 'node:path'
@@ -6,7 +6,7 @@ import { existsSync } from 'node:fs'
 import { Type as T, type Static } from '@sinclair/typebox'
 import { payloads, today, empty } from '../shared/domain.ts'
 import { db, tick, readSpace, error } from './db.ts'
-import { authRoutes, authenticate, owner, address } from './auth.ts'
+import { authRoutes, authenticate, owner, modelIdentity } from './auth.ts'
 import { resumeAiSchema, type ResumeInput } from '../shared/resume.ts'
 import { reviewLocal, infer, extractJD, origins, localQuota } from './models.ts'
 import { readExtras } from './life.ts'
@@ -108,8 +108,6 @@ for (const kind of Object.keys(payloads) as (keyof typeof payloads)[]) {
     return command(owner(req), id, kind, req.body as any)
   })
 }
-const modelIdentity = (req: FastifyRequest) =>
-  req.headers['x-sunward'] === 'demo' ? 'guest:' + address(req) : 'user:' + owner(req)
 app.get('/api/local-quota', async (req) => localQuota(modelIdentity(req)))
 app.post<{ Body: ResumeInput }>('/api/resume-review', { schema: { body: resumeAiSchema } }, async (req) => {
   if (req.body.lines.length !== 1 || JSON.stringify(req.body).length > 2600) throw error('请缩短材料后再试。')

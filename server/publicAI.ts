@@ -4,7 +4,7 @@ import { platformFor } from '../shared/domestic.ts'
 import type { AIProvider } from '../shared/domain.ts'
 import type { Connection } from '../shared/chat.ts'
 import { error } from './db.ts'
-import { quota, reserveBackup } from './aiQuota.ts'
+import { quota, reserveBackup, type AIIdentity } from './aiQuota.ts'
 
 type Vendor = 'zhipu' | 'bailian'
 function secret(vendor: Vendor) {
@@ -32,9 +32,10 @@ class Limited extends Error {}
 
 // The browser supplies task data only. Choose both endpoints and models on the server.
 export async function publicAI<T>(
-  identity: string,
+  identity: AIIdentity,
   vision: boolean,
   call: (service: Connection) => Promise<T>,
+  thinking = false,
 ) {
   const primary = secret('zhipu')
   if (!primary) throw error('公共 AI 暂未开启', 503)
@@ -43,7 +44,9 @@ export async function publicAI<T>(
     const provider = platformFor(id)!
     const settle = id === 'bailian' ? await reserveBackup() : undefined
     const request: typeof fetch = async (url, init) => {
-      const timeout = AbortSignal.timeout(id === 'zhipu' ? (vision ? 26000 : 18000) : 45000)
+      const timeout = AbortSignal.timeout(
+        id === 'bailian' ? 45000 : thinking ? 30000 : vision ? 26000 : 18000,
+      )
       const response = await fetch(url, {
         ...init,
         signal: init?.signal ? AbortSignal.any([init.signal, timeout]) : timeout,
@@ -52,13 +55,9 @@ export async function publicAI<T>(
         await response.body?.cancel()
         throw new Limited()
       }
-      if (settle && response.ok) {
-        const body = await response.clone().json()
-        await settle(body?.usage)
-      }
       return response
     }
-    const value = await call({ id, name: provider.name, url: provider.url, model, apiKey, request })
+    const value = await call({ id, name: provider.name, url: provider.url, model, apiKey, request, settle })
     return { value, engine: id === 'zhipu' ? '智谱 · ' + model : '百炼 · ' + model + '（自动切换）' }
   }
   try {

@@ -3,8 +3,10 @@ import type { FastifyRequest, FastifyReply, FastifyInstance } from 'fastify'
 import { sql } from 'drizzle-orm'
 import { db, error } from './db.ts'
 import { services } from './models.ts'
+import { isIP } from 'node:net'
+import { unlimitedAI, type AIIdentity } from './aiQuota.ts'
 
-type User = { owner: string; id: string; name: string; salt: string }
+type User = { owner: string; id: string; name: string; salt: string; ai_unlimited: boolean }
 const sessions = new WeakMap<FastifyRequest, User>()
 const hash = (s: string) => createHash('sha256').update(s).digest('hex')
 const equal = (a: string, b: string) => timingSafeEqual(Buffer.from(hash(a)), Buffer.from(hash(b)))
@@ -17,10 +19,15 @@ function cookie(reply: FastifyReply, token = '') {
   )
 }
 export function address(req: FastifyRequest) {
-  // Only the private Compose listener sits behind a trusted Caddy proxy.
-  return process.env.SUNWARD_PROXY === '1' && typeof req.headers['x-real-ip'] === 'string'
-    ? req.headers['x-real-ip']
-    : req.ip
+  // Enable only on private listeners where the proxy overwrites this header.
+  const ip = req.headers['x-real-ip']
+  return process.env.SUNWARD_PROXY === '1' && typeof ip === 'string' && isIP(ip) ? ip : req.ip
+}
+export function modelIdentity(req: FastifyRequest): AIIdentity {
+  if (req.headers['x-sunward'] === 'demo') return 'guest:' + address(req)
+  const user = sessions.get(req)
+  if (!user) throw error('请先登录', 401)
+  return user.ai_unlimited === true ? unlimitedAI : 'user:' + user.owner
 }
 export function owner(req: FastifyRequest) {
   const user = sessions.get(req)
@@ -45,7 +52,8 @@ export async function authenticate(req: FastifyRequest) {
     header === 'demo'
   )
     return
-  const result = await db.execute(sql`SELECT u.owner, u.public_id AS id,u.username AS name,u.salt
+  const result =
+    await db.execute(sql`SELECT u.owner, u.public_id AS id,u.username AS name,u.salt,u.ai_unlimited
     FROM sw_sessions s JOIN sw_users u USING(owner) WHERE s.digest=${sessionId(req)} AND s.expires>now()`)
   const user = result.rows[0] as User | undefined
   if (user) sessions.set(req, user)
@@ -132,7 +140,14 @@ export function authRoutes(app: FastifyInstance) {
     const u = sessions.get(req)
     // Per-account material to unlock this browser's encrypted preference. Never sent to a model.
     return {
-      user: u ? { id: u.id, name: u.name, vault: hash('sunward-vault:' + u.owner + ':' + u.salt) } : null,
+      user: u
+        ? {
+            id: u.id,
+            name: u.name,
+            aiUnlimited: u.ai_unlimited,
+            vault: hash('sunward-vault:' + u.owner + ':' + u.salt),
+          }
+        : null,
       legacyAvailable: !!code && !!(await db.execute(unclaimed)).rowCount,
       ...services,
     }

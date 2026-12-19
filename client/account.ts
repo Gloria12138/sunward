@@ -1,6 +1,7 @@
 import { unlock, personalStorage } from './vault'
 import type { AIProvider } from '../shared/domain'
-type Profile = { id: string; name: string; vault: string }
+import { lines, type ThoughtListener } from '../shared/chatStream'
+type Profile = { id: string; name: string; vault: string; aiUnlimited?: boolean }
 type Session = {
   user: Profile | null
   legacyAvailable: boolean
@@ -45,7 +46,7 @@ addEventListener('pageshow', (e) => {
 export async function connect(
   path: string,
   body?: unknown,
-  opts: { id?: string; signal?: AbortSignal } = {},
+  opts: { id?: string; signal?: AbortSignal; onThought?: ThoughtListener } = {},
 ) {
   const res = await fetch('/api/' + path, {
     method: body ? 'POST' : 'GET',
@@ -59,6 +60,21 @@ export async function connect(
     signal: opts.signal || AbortSignal.timeout(path === 'chat' ? 32000 : 10000),
   })
   if (res.status === 401 && space === 'home') reset()
+  if (
+    opts.onThought &&
+    res.ok &&
+    res.body &&
+    res.headers.get('content-type')?.includes('application/x-ndjson')
+  ) {
+    for await (const frame of lines(res.body)) {
+      const event = JSON.parse(frame)
+      if (event.reset) opts.onThought('')
+      if (typeof event.delta === 'string') opts.onThought(event.delta)
+      if (event.error) throw new HttpError(event.error === 429 ? '已超出限制' : '模型暂不可用', event.error)
+      if (event.result) return event.result
+    }
+    throw Error('对话中断')
+  }
   const value = await res.json()
   if (!res.ok) throw new HttpError(value.message, res.status)
   return value

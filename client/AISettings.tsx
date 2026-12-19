@@ -55,11 +55,16 @@ function LocalLimit({
 }) {
   const [reading, read] = useState(false)
   const [remaining, show] = useState('')
+  const unlimited = space === 'home' && account.user?.aiUnlimited
   async function refresh() {
     read(true)
     try {
       const stats = await connect(shared ? 'public-quota' : 'local-quota')
-      show(`今日剩 ${stats.dayLeft} 次 · 每分钟额度剩 ${stats.minuteLeft} 次`)
+      show(
+        stats.unlimited
+          ? '内测账号 · 不限个人次数'
+          : `今日剩 ${stats.dayLeft} 次 · 每分钟额度剩 ${stats.minuteLeft} 次`,
+      )
     } catch {
       show('暂时无法查询，稍后再试。')
     } finally {
@@ -69,17 +74,25 @@ function LocalLimit({
   return (
     <section className="accessLimits" aria-label={shared ? '向晴免费 AI 额度' : '本地模型免费额度'}>
       <div>
-        <strong>
-          每天 {shared ? (space === 'demo' ? publicLimits.guest : publicLimits.daily) : account.daily} 次 ·
-          每分钟 {shared ? publicLimits.rpm : account.rpm} 次
-        </strong>
+        {unlimited ? (
+          <strong>内测账号 · 不限个人次数</strong>
+        ) : (
+          <strong>
+            每天 {shared ? (space === 'demo' ? publicLimits.guest : publicLimits.daily) : account.daily} 次 ·
+            每分钟 {shared ? publicLimits.rpm : account.rpm} 次
+          </strong>
+        )}
         <button className="accessLink" type="button" disabled={disabled || reading} onClick={refresh}>
           {reading ? '查询中…' : remaining ? '刷新额度' : '查看剩余额度'}
         </button>
       </div>
       {remaining && <strong role="status">{remaining}</strong>}
       <p>
-        北京时间零点重置。{space === 'demo' ? '体验空间按 IP 共享。' : '个人空间按账号计数。'}
+        {unlimited
+          ? shared
+            ? '仍受服务商限流和站点备用预算约束。'
+            : '本地模型仍受并发限制。'
+          : '北京时间零点重置。' + (space === 'demo' ? '体验空间按 IP 共享。' : '个人空间按账号计数。')}
         {shared
           ? '对话、岗位识别、简历优化和连接测试共用额度。' +
             (backup ? '智谱限流或超时自动切换百炼 Qwen3.7-Flash，只计一次。' : '')
