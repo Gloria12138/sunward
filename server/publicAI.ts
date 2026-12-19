@@ -1,13 +1,13 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { platformFor } from '../shared/domestic.ts'
-import type { AIProvider } from '../shared/domain.ts'
+import { date, today, type AIProvider } from '../shared/domain.ts'
 import type { Connection } from '../shared/chat.ts'
 import { InterruptedStream } from '../shared/chatStream.ts'
 import { error } from './db.ts'
-import { enabled, quota, reserveBackup, type AIIdentity, type PaidVendor } from './aiQuota.ts'
+import { paidEnabled, quota, reserveDeepSeek, type AIIdentity } from './aiQuota.ts'
 
-type Vendor = 'zhipu' | PaidVendor
+type Vendor = 'zhipu' | 'bailian' | 'deepseek'
 function secret(vendor: Vendor) {
   const dir = process.env.SUNWARD_AI_DIR
   if (dir) {
@@ -20,12 +20,22 @@ function secret(vendor: Vendor) {
   return process.env['SUNWARD_' + vendor.toUpperCase() + '_KEY']?.trim() || ''
 }
 
-const paid = ['deepseek', 'bailian'] as const
 const names = { zhipu: '智谱', deepseek: 'DeepSeek', bailian: '百炼' }
-const models = { deepseek: 'deepseek-flash', bailian: 'qwen3.7-flash' }
+const models = { bailian: 'qwen3.8-flash', deepseek: 'deepseek-flash' }
+
+// The operator must first enable FreeTierOnly for this exact model in Beijing.
+// An existing API key alone is never permission to incur a Bailian charge.
+let exhausted = false
+function bailianEnabled() {
+  const until = process.env.SUNWARD_BAILIAN_FREE_UNTIL
+  return !exhausted && !!until && date(until).toISODate() === until && today() < until
+}
 
 function backups() {
-  return paid.filter((id) => enabled(id) && secret(id))
+  const available: (keyof typeof models)[] = []
+  if (bailianEnabled() && secret('bailian')) available.push('bailian')
+  if (paidEnabled() && secret('deepseek')) available.push('deepseek')
+  return available
 }
 export function publicProvider(): AIProvider | undefined {
   if (!secret('zhipu')) return
@@ -58,10 +68,11 @@ function routes(vision: boolean, thinking: boolean) {
 }
 
 async function attempt<T>({ id, model, timeout }: Route, call: (service: Connection) => Promise<T>) {
+  if (id === 'bailian' && !bailianEnabled()) throw new Unavailable()
   const apiKey = secret(id)
   if (!apiKey) throw new Unavailable()
   const provider = platformFor(id)!
-  const settle = id === 'zhipu' ? undefined : await reserveBackup(id)
+  const settle = id === 'deepseek' ? await reserveDeepSeek() : undefined
   const request: typeof fetch = async (url, init) => {
     const deadline = AbortSignal.timeout(timeout)
     let response: Response
@@ -76,7 +87,15 @@ async function attempt<T>({ id, model, timeout }: Route, call: (service: Connect
     }
     const status = response.status
     if (!response.ok) {
-      await response.body?.cancel().catch(() => {})
+      if (id === 'bailian' && status === 403) {
+        const body = await response.json().catch(() => null)
+        const code = body?.error?.code ?? body?.code
+        if (code === 'AllocationQuota.FreeTierOnly' || code === 'AllocationQuota.FreeTierOnly.') {
+          // These grants do not renew. Skip further attempts until reconfigured.
+          exhausted = true
+          throw new Unavailable(429)
+        }
+      } else await response.body?.cancel().catch(() => {})
       if (status >= 400 && status < 500 && status !== 408) await settle?.(null)
       // Switch on upstream capacity, unavailable credentials/model or outage.
       // Input validation and content-policy rejections must not trigger paid retries.

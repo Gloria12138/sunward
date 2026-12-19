@@ -133,9 +133,13 @@ ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:14317:127.0.0.1:4317 ecs-user@20
 
 **向晴免费 AI（可选）**　为站点单独创建智谱「模型标准 API」密钥，按需添加 DeepSeek 官方密钥和阿里云百炼北京地域密钥。将 `SUNWARD_ZHIPU_KEY`、可选的 `SUNWARD_DEEPSEEK_KEY` 和 `SUNWARD_BAILIAN_KEY` 写入受限的 `.env`（本机启动用 `.env.local`），仅在服务器填写真实值。不要使用前端环境变量、仓库示例文件或聊天传递密钥。Compose 执行 `docker compose up -d --no-deps --build --wait app` 更新已有后端，前端有改动时按第 03 节一起更新。本机安装重启服务生效。
 
-也可仅在后端只读挂载密钥目录，设置容器内的 `SUNWARD_AI_DIR` 指向该目录，每个密钥单独保存为一个文件，文件名为 `zhipu`、`deepseek`（可选）和 `bailian`（可选）。启用目录后以文件为准，限制为容器运行用户可读。更换文件后刷新网页即可。不要打印完整的 Compose 配置、环境变量或请求头。
+也可仅在后端只读挂载密钥目录，设置容器内的 `SUNWARD_AI_DIR` 指向该目录，每个密钥单独保存为一个文件，文件名为 `zhipu`、`deepseek`（可选）和 `bailian`（可选）。启用目录后以文件为准，限制为容器运行用户可读。更换百炼账号或密钥前，先清空下方的免费额度到期日并重启，重新核对新账号的停用开关。不要打印完整的 Compose 配置、环境变量或请求头。
 
-**调用顺序**　启用智谱密钥后，公共文字请求先尝试免费的 GLM-4.7-Flash，再尝试同样免费的 GLM-4.6V-Flash。图片仅从[支持图像和文字的 GLM-4.6V-Flash](https://docs.bigmodel.cn/cn/guide/models/free/glm-4.6v-flash) 开始。免费模型不可用时，按顺序尝试已配置的 DeepSeek `deepseek-flash`、百炼北京 `qwen3.7-flash`。普通用户无需填写密钥，付费开销由站点承担。没配智谱时不启用公共 AI。使用个人密钥时由浏览器直连个人服务，不转用公共密钥。
+**调用顺序**　启用智谱密钥后，公共文字请求先尝试免费的 GLM-4.7-Flash，再尝试同样免费的 GLM-4.6V-Flash。图片仅从[支持图像和文字的 GLM-4.6V-Flash](https://docs.bigmodel.cn/cn/guide/models/free/glm-4.6v-flash) 开始。智谱不可用时，依次尝试已确认赠送额度的百炼北京 `qwen3.8-flash` 和付费的 DeepSeek `deepseek-flash`。普通用户无需填写密钥，付费开销由站点承担。没配智谱时不启用公共 AI。使用个人密钥时由浏览器直连个人服务，不转用公共密钥。
+
+**百炼仅使用赠送额度**　升级后仅配置密钥会跳过百炼。先在[北京地域免费额度](https://bailian.console.aliyun.com/cn-beijing/costing-balance/free-quota)确认同一账号的 `qwen3.8-flash` 有可用余量，开启该型号的「免费额度用完即停」，等开关生效后再把控制台的到期日填入 `SUNWARD_BAILIAN_FREE_UNTIL`（格式 `YYYY-MM-DD`），重建后端容器或重启本机服务。没有额度、无法打开开关或无法确认时，保持此项为空。旧版的百炼付费线路已移除。
+
+向晴在到期日的北京时间零点起跳过百炼，日期缺失或格式有误时也会跳过。提前用尽时，收到百炼返回的 `403 AllocationQuota.FreeTierOnly` 会转到 DeepSeek，当前服务进程随后跳过百炼。新增赠送额度后重新核对开关和日期，再重启。向晴无法读取平台开关，也不会自动领取额度。若在百炼控制台关闭开关，可能产生站内预算以外的费用，请先停用向晴的百炼线路。详见[免费额度规则](https://help.aliyun.com/zh/model-studio/new-free-quota)。
 
 **切换条件**　服务商限流、余额不足、超时、部分网络故障、模型不可用或服务端故障会触发切换。上游返回 401、402 时跳过同一平台的后续模型。无效输入、内容拒绝和向晴自己的限流不会触发付费重试。切换可能把同一份材料交给多家服务商，请在发送前遮挡敏感信息。上游请求超时也可能计费。
 
@@ -143,11 +147,11 @@ ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:14317:127.0.0.1:4317 ecs-user@20
 
 **内测账号**　数据库管理员核对已注册的账号后，可将该行 `sw_users.ai_unlimited` 设为 `true`，恢复为 `false` 即可取消。只对该账号的公共 AI 和本地模型免除每日、每分钟次数限制。服务端每次从有效会话读取权限，刷新页面可更新显示。注册默认关闭，体验空间不继承。登录保护、本地模型并发限制、全站付费备用预算和服务商限制仍然有效。
 
-**深度思考**　公共对话默认启用，可以在输入框关闭。模型返回的思考内容只在当前页面展示，不保存在站点数据库，也不加入下一轮请求。代理需允许流式响应。两家付费备用模型均按量计费，思考计入输出用量。请分别核对 [DeepSeek 价格表](https://api-docs.deepseek.com/zh-cn/quick_start/pricing/) 和[百炼价格表](https://help.aliyun.com/zh/model-studio/model-pricing)。
+**深度思考**　公共对话默认启用，可以在输入框关闭。模型返回的思考内容只在当前页面展示，不保存在站点数据库，也不加入下一轮请求。代理需允许流式响应。思考计入输出用量。请分别核对 [DeepSeek 价格表](https://api-docs.deepseek.com/zh-cn/quick_start/pricing/) 和[百炼价格表](https://help.aliyun.com/zh/model-studio/model-pricing)。
 
-**站点预算**　`SUNWARD_AI_BUDGET` 为 DeepSeek 与百炼共用的月度估算上限，单位为元。开源配置默认 30，设为 0 关闭所有付费备用。若希望两家合计每月不超过约 50 元，可设置 `SUNWARD_AI_BUDGET=50` 后重建后端容器。该值不会触发扣费或充值。北京时间每月一日重新计数，月底未消费的站内预算不结转。厂商余额和账单由各自平台管理。
+**站点预算**　`SUNWARD_AI_BUDGET` 为站点 DeepSeek 的月度估算上限，单位为元。升级时保留本月已累计的备用费用。开源配置默认 30，设为 0 关闭 DeepSeek，智谱及已配置的百炼免费线路仍可用。若希望每月预算约为 50 元，可设置 `SUNWARD_AI_BUDGET=50` 后重建后端容器。该值不会触发扣费或充值。北京时间每月一日重新计数，月底未消费的站内预算不结转。厂商余额和账单由各自平台管理。
 
-每次请求 DeepSeek 前临时预留 0.25 元，百炼预留 0.05 元。用服务商返回的 Token 数按未命中缓存估价，DeepSeek 按北京时间工作日高峰及空闲费率估算，工作日法定节假日保守按普通工作日处理。百炼使用阶梯价。明确的请求拒绝会释放预留，超时等没有用量回执的情况保留预留。剩余预算不足以预留时会停止本次付费切换，免费模型仍可用。达到预算约 80% 时记录日志。站内估算与实际账单可能有差异，请同步设置平台费用告警并在调价时复核 `server/aiQuota.ts`。
+每次请求 DeepSeek 前临时预留 0.25 元。用服务商返回的 Token 数按未命中缓存估价，DeepSeek 按北京时间工作日高峰及空闲费率估算，工作日法定节假日保守按普通工作日处理。明确的请求拒绝会释放预留，超时等没有用量回执的情况保留预留。剩余预算不足以预留时会停止本次付费切换，免费模型仍可用。达到预算约 80% 时记录日志。站内估算与实际账单可能有差异，请同步设置平台费用告警并在调价时复核 `server/aiQuota.ts`。
 
 在「AI 助手 → 配置 API Key」或「空间设置 → 对话助手与 API Key」选择服务。本机已有模型文件时可使用免费 Qwen。Compose 默认不捆绑推理服务。需要本地模型时，请另行运行受信任的内网模型服务，支持 OpenAI 兼容的 `/chat/completions` 和 JSON Schema，在 `.env` 中配置 `LOCAL_MODEL_URL` 与 `LOCAL_MODEL_NAME` 后重新部署。不要将推理端口映射到公网。未配置时可使用「本地规则」。
 
@@ -155,7 +159,7 @@ ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:14317:127.0.0.1:4317 ecs-user@20
 
 | 服务 | 推荐起点 | 密钥与地域 |
 | --- | --- | --- |
-| 阿里云百炼 · 北京 | `qwen3.7-flash` | [获取 API Key](https://help.aliyun.com/zh/model-studio/get-api-key)，选择与北京接口匹配的地域和业务空间 |
+| 阿里云百炼 · 北京 | `qwen3.8-flash` | [获取 API Key](https://help.aliyun.com/zh/model-studio/get-api-key)，选择北京地域，个人密钥需自行确认余量和「免费额度用完即停」 |
 | DeepSeek | `deepseek-flash` | 参照 [DeepSeek 开发文档](https://api-docs.deepseek.com/zh-cn/) 创建对应平台的密钥 |
 | 智谱开放平台 | `glm-4.7-flash` | [免费识图型号](https://docs.bigmodel.cn/cn/guide/models/free/glm-4.6v-flash)与对话共用平台密钥 |
 

@@ -42,7 +42,7 @@ export function completion(c: Connection, prompt: Prompt, signal: AbortSignal) {
       !images &&
       ((c.id === 'zhipu' && ['glm-4.7-flash', 'glm-4.6v-flash'].includes(c.model)) ||
         (c.id === 'deepseek' && c.model === 'deepseek-flash') ||
-        (c.id === 'bailian' && c.model === 'qwen3.7-flash'))
+        (c.id === 'bailian' && ['qwen3.7-flash', 'qwen3.8-flash'].includes(c.model)))
     ) {
       body.stream = true
       delete body.temperature

@@ -26,7 +26,8 @@ export const credentialTips: Record<string, string> = {
   zhipu: '请选择「模型标准 API」密钥。',
   spark: '在对应版本的 HTTP 服务中复制 APIPassword。',
   sparkx: '请使用 X2 Flash 的 HTTP APIPassword。',
-  bailian: '请使用北京地域的 API Key。',
+  bailian:
+    '请使用北京地域的 API Key。个人密钥按你的百炼账号计费。如只用赠送额度，请先核对所选模型的余量并开启「免费额度用完即停」。',
   modelscope: '请在「访问令牌」页面创建用于模型推理的令牌。',
   minimax: '请选择按量付费的接口密钥。',
   qianfan: '创建 API Key 时请授权千帆模型服务。',

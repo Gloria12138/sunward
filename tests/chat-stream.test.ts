@@ -36,6 +36,7 @@ test('智谱、DeepSeek 和百炼在启用思考时请求流式输出，并保�
     ['zhipu', 'glm-4.6v-flash'],
     ['deepseek', 'deepseek-flash'],
     ['bailian', 'qwen3.7-flash'],
+    ['bailian', 'qwen3.8-flash'],
   ]) {
     let charged = 0
     const service: Connection = {
@@ -47,6 +48,7 @@ test('智谱、DeepSeek 和百炼在启用思考时请求流式输出，并保�
         const body = JSON.parse(String(init?.body))
         expect(body.stream).toBe(true)
         if (id !== 'bailian') expect(body.thinking.type).toBe('enabled')
+        else expect(body.enable_thinking).toBe(true)
         if (id !== 'zhipu') expect(body.stream_options.include_usage).toBe(true)
         if (id === 'deepseek') expect(body.reasoning_effort).toBe('low')
         return stream(thought + final + event({ usage }) + 'data: [DONE]\n')

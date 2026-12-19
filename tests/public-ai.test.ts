@@ -10,9 +10,17 @@ test.skipIf(!process.env.SUNWARD_TEST_DATABASE)(
     vi.stubEnv('SUNWARD_ZHIPU_KEY', 'unit-zhipu')
     vi.stubEnv('SUNWARD_DEEPSEEK_KEY', 'unit-deepseek')
     vi.stubEnv('SUNWARD_BAILIAN_KEY', 'unit-bailian')
+    vi.stubEnv('SUNWARD_BAILIAN_FREE_UNTIL', '')
     vi.stubEnv('SUNWARD_AI_BUDGET', '30')
     const { pool } = await import('../server/db')
-    const { quota, costMicros, reserveBackup } = await import('../server/aiQuota')
+    const { quota, costMicros, reserveDeepSeek } = await import('../server/aiQuota')
+    const { today, date } = await import('../shared/domain')
+    const expiry = date(today()).plus({ days: 5 }).toISODate()!
+    const spend = async () =>
+      Number(
+        (await pool.query('SELECT micros FROM sw_ai_spend WHERE month=$1', [today().slice(0, 7)])).rows[0]
+          ?.micros ?? 0,
+      )
     const { publicRoutes } = await import('../server/publicRoutes')
     const { services } = await import('../server/models')
     const id = 'user:' + randomUUID(),
@@ -29,7 +37,7 @@ test.skipIf(!process.env.SUNWARD_TEST_DATABASE)(
       engine: 'spoofed',
     })
     let status = 429
-    let deepStatus = 200
+    let bailianCode = ''
     let secondFree = false
     vi.stubGlobal(
       'fetch',
@@ -45,7 +53,8 @@ test.skipIf(!process.env.SUNWARD_TEST_DATABASE)(
         if (primary && status === 408) throw new DOMException('timeout', 'TimeoutError')
         if (primary && status !== 200 && !(secondFree && data.model === 'glm-4.6v-flash'))
           return new Response('unit-private', { status })
-        if (deep && deepStatus !== 200) return new Response('unit-private', { status: deepStatus })
+        if (!primary && !deep && bailianCode)
+          return Response.json({ error: { code: bailianCode, message: 'unit-private' } }, { status: 403 })
         return Response.json({
           choices: [{ message: { content: message } }],
           usage: { prompt_tokens: 500, completion_tokens: 150 },
@@ -55,7 +64,8 @@ test.skipIf(!process.env.SUNWARD_TEST_DATABASE)(
     try {
       const session = JSON.stringify(services)
       expect(services.providers[0].id).toBe('public')
-      expect(services.providers[0].backups).toEqual(['DeepSeek', '百炼'])
+      // Installing the update with an old paid Bailian key must not call it.
+      expect(services.providers[0].backups).toEqual(['DeepSeek'])
       expect(session).not.toContain('unit-')
       const chat = () =>
         app.inject({
@@ -74,10 +84,9 @@ test.skipIf(!process.env.SUNWARD_TEST_DATABASE)(
       expect(response.body).not.toContain('unit-')
       expect(calls).toEqual(['glm-4.7-flash', 'glm-4.6v-flash', 'deepseek-flash'])
       expect(await quota(id)).toMatchObject({ daily: 10, dayLeft: 9, minuteLeft: 4 })
-      expect(costMicros(500, 150)).toBe(220)
-      expect(costMicros(500, 150, 'deepseek', Date.parse('2026-12-15T09:00:00+08:00'))).toBe(2200)
-      expect(costMicros(500, 150, 'deepseek', Date.parse('2026-12-15T12:00:00+08:00'))).toBe(1100)
-      expect(costMicros(500, 150, 'deepseek', Date.parse('2026-12-19T14:00:00+08:00'))).toBe(1100)
+      expect(costMicros(500, 150, Date.parse('2026-12-15T09:00:00+08:00'))).toBe(2200)
+      expect(costMicros(500, 150, Date.parse('2026-12-15T12:00:00+08:00'))).toBe(1100)
+      expect(costMicros(500, 150, Date.parse('2026-12-19T14:00:00+08:00'))).toBe(1100)
       status = 200
       expect((await chat()).json().engine).toContain('智谱')
       expect(
@@ -102,14 +111,21 @@ test.skipIf(!process.env.SUNWARD_TEST_DATABASE)(
       expect(fail.body).not.toContain('unit-')
       expect(calls.at(-1)).toBe('glm-4.7-flash')
       status = 408
-      deepStatus = 402
+      for (const until of ['invalid', '2099-02-30', today(), '2020-01-01']) {
+        vi.stubEnv('SUNWARD_BAILIAN_FREE_UNTIL', until)
+        expect(services.providers[0].backups).toEqual(['DeepSeek'])
+      }
+      vi.stubEnv('SUNWARD_BAILIAN_FREE_UNTIL', expiry)
+      expect(services.providers[0].backups).toEqual(['百炼', 'DeepSeek'])
+      const beforeFree = await spend()
       const review = await app.inject({
         method: 'POST',
         url: '/api/public-review',
         payload: { jd: '岗位', lines: [{ id: 1, text: '内容' }] },
       })
       expect(review.json().engine).toContain('百炼')
-      expect(calls.slice(-4)).toEqual(['glm-4.7-flash', 'glm-4.6v-flash', 'deepseek-flash', 'qwen3.7-flash'])
+      expect(calls.slice(-3)).toEqual(['glm-4.7-flash', 'glm-4.6v-flash', 'qwen3.8-flash'])
+      expect(await spend()).toBe(beforeFree)
       expect((await chat()).statusCode).toBe(429)
       expect(await quota(id)).toMatchObject({ dayLeft: 5, minuteLeft: 0 })
       const later = Date.now() + 61000
@@ -122,42 +138,46 @@ test.skipIf(!process.env.SUNWARD_TEST_DATABASE)(
       const { publicAI } = await import('../server/publicAI')
       const { interpret } = await import('../shared/chat')
       status = 429
-      expect(services.providers[0].backups).toEqual([])
-      await expect(
-        publicAI(other, false, (c) => interpret({ text, history: [], items: [] }, c)),
-      ).rejects.toThrow('已超出限制')
-      expect(calls.at(-1)).toBe('glm-4.6v-flash')
       const invoke = (image = false) =>
         publicAI(other, image, (c) => interpret({ text, history: [], items: [] }, c))
+      expect(services.providers[0].backups).toEqual(['百炼'])
+      expect((await invoke(true)).engine).toContain('百炼')
+      expect(calls.slice(-2)).toEqual(['glm-4.6v-flash', 'qwen3.8-flash'])
+      vi.stubEnv('SUNWARD_BAILIAN_FREE_UNTIL', today())
+      expect(services.providers[0].backups).toEqual([])
+      await expect(invoke()).rejects.toThrow('已超出限制')
+      expect(calls.at(-1)).toBe('glm-4.6v-flash')
+      vi.stubEnv('SUNWARD_BAILIAN_FREE_UNTIL', expiry)
       secondFree = true
       expect((await invoke()).engine).toContain('glm-4.6v-flash')
       secondFree = false
       vi.stubEnv('SUNWARD_AI_BUDGET', '50')
-      deepStatus = 200
       status = 503
-      expect((await invoke(true)).engine).toContain('DeepSeek')
-      expect(calls.slice(-2)).toEqual(['glm-4.6v-flash', 'deepseek-flash'])
-      status = 401
+      bailianCode = 'DataInspectionFailed'
+      await expect(invoke()).rejects.toThrow('公共模型暂不可用')
+      expect(calls.at(-1)).toBe('qwen3.8-flash')
+      expect(await spend()).toBe(beforeFree)
+      bailianCode = 'AllocationQuota.FreeTierOnly'
       expect((await invoke()).engine).toContain('DeepSeek')
+      expect(calls.slice(-4)).toEqual(['glm-4.7-flash', 'glm-4.6v-flash', 'qwen3.8-flash', 'deepseek-flash'])
+      expect(services.providers[0].backups).toEqual(['DeepSeek'])
+      expect((await quota(other)).dayLeft).toBe(5)
+      status = 401
+      expect(
+        (await publicAI(guest, false, (c) => interpret({ text, history: [], items: [] }, c))).engine,
+      ).toContain('DeepSeek')
       expect(calls.slice(-2)).toEqual(['glm-4.7-flash', 'deepseek-flash'])
       vi.stubEnv('SUNWARD_DEEPSEEK_KEY', '')
-      expect((await invoke()).engine).toContain('百炼')
-      expect(services.providers[0].backups).toEqual(['百炼'])
-      // Both paid routes contend for the same monthly pool, including parallel attempts.
-      const { today } = await import('../shared/domain')
-      const spend = async () =>
-        Number(
-          (await pool.query('SELECT micros FROM sw_ai_spend WHERE month=$1', [today().slice(0, 7)])).rows[0]
-            .micros,
-        )
+      expect(services.providers[0].backups).toEqual([])
       const base = await spend()
+      expect(base).toBeGreaterThan(beforeFree)
       vi.stubEnv('SUNWARD_AI_BUDGET', String((base + 260000) / 1e6))
-      const refund = await reserveBackup('deepseek')
-      await expect(reserveBackup('bailian')).rejects.toThrow('已超出限制')
+      const refund = await reserveDeepSeek()
+      await expect(reserveDeepSeek()).rejects.toThrow('已超出限制')
       await refund(null)
       await refund(null)
       expect(await spend()).toBe(base)
-      const attempts = await Promise.allSettled([reserveBackup('deepseek'), reserveBackup('deepseek')])
+      const attempts = await Promise.allSettled([reserveDeepSeek(), reserveDeepSeek()])
       expect(attempts.filter((x) => x.status === 'fulfilled')).toHaveLength(1)
       for (const res of attempts) if (res.status === 'fulfilled') await res.value(null)
       expect(await spend()).toBe(base)

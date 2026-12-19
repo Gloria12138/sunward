@@ -39,32 +39,25 @@ export async function quota(identity: AIIdentity, charge = false, now = Date.now
   })
 }
 
-export type PaidVendor = 'deepseek' | 'bailian'
-
 // Uncached prices in millionths of a yuan. Treat weekday holidays as weekdays
 // to avoid underestimating cost without relying on an external holiday calendar.
-export function costMicros(input: number, output: number, vendor: PaidVendor = 'bailian', at = Date.now()) {
-  if (vendor === 'deepseek') {
-    const { weekday, hour } = DateTime.fromMillis(at, { zone })
-    const peak = weekday <= 5 && ((hour >= 9 && hour < 12) || (hour >= 14 && hour < 18))
-    return (input + 4 * output) * (peak ? 2 : 1)
-  }
-  const tier = input <= 32768 ? 1 : input <= 262144 ? 3 : 6
-  return Math.ceil(((input + 4 * output) * tier) / 5)
+export function costMicros(input: number, output: number, at = Date.now()) {
+  const { weekday, hour } = DateTime.fromMillis(at, { zone })
+  const peak = weekday <= 5 && ((hour >= 9 && hour < 12) || (hour >= 14 && hour < 18))
+  return (input + 4 * output) * (peak ? 2 : 1)
 }
-const reservation = { deepseek: 250000, bailian: 50000 }
+const reserve = 250000
 function budget() {
   const limit = Math.floor(Number(process.env.SUNWARD_AI_BUDGET ?? 30) * 1e6)
   return Number.isSafeInteger(limit) && limit > 0 ? limit : 0
 }
-export function enabled(vendor: PaidVendor) {
-  return budget() >= reservation[vendor]
+export function paidEnabled() {
+  return budget() >= reserve
 }
-export async function reserveBackup(vendor: PaidVendor) {
+export async function reserveDeepSeek() {
   const month = today().slice(0, 7)
   const started = Date.now()
   const limit = budget()
-  const reserve = reservation[vendor]
   if (limit < reserve) throw error('已超出限制', 429)
   const { rows } = await db.execute(sql`INSERT INTO sw_ai_spend(month,micros) VALUES(${month},${reserve})
     ON CONFLICT(month) DO UPDATE SET micros=sw_ai_spend.micros + excluded.micros
@@ -95,7 +88,7 @@ export async function reserveBackup(vendor: PaidVendor) {
     )
       return
     await db.execute(
-      sql`UPDATE sw_ai_spend SET micros=micros-${reserve}+${costMicros(input, output, vendor, started)} WHERE month=${month}`,
+      sql`UPDATE sw_ai_spend SET micros=micros-${reserve}+${costMicros(input, output, started)} WHERE month=${month}`,
     )
   }
 }
