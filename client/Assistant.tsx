@@ -1,7 +1,9 @@
+import { ChatHistory } from './ChatHistory'
+import { blank, useChatBook } from './chatBook'
 import { GoalPreview } from './GoalPreview'
-import { ChatMessage, CopyButton, copyText, previewText, Thought, type Message } from './ChatMessage'
+import { ChatMessage, CopyButton, copyText, previewText, Thought } from './ChatMessage'
 import AISettingsButton from './AISettings'
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, type ReactNode } from 'react'
 import { ask } from './model'
 import { account, connect } from './account'
 import { HttpError, useApp } from './store'
@@ -27,7 +29,9 @@ import {
   Pencil,
   Trash2,
   Check,
-  RotateCcw,
+  SquarePen,
+  History,
+  ArrowLeft,
   LoaderCircle,
   ShieldCheck,
 } from 'lucide-react'
@@ -37,19 +41,16 @@ const examples = [
   '明天下午三点改简历 30 分钟',
   '每天早上散步半小时，周一三五学习 Java 一小时',
 ]
-const blank: Proposal = { id: '', items: [], message: '', engine: '' }
-export default function Assistant() {
+export default function Assistant({ children }: { children: ReactNode }) {
   const { chat, setChat, data, save, go, expandGoal, busy, notify } = useApp()
-  const [messages, add] = useState<Message[]>([]),
-    [sentence, setText] = useState('')
-  const [proposal, propose] = useState<Proposal>(blank),
-    [thinking, think] = useState(false)
-  const [warning, warn] = useState(''),
-    [editing, edit] = useState(-1),
+  const { current, threads, update, commit, begin, open, remove } = useChatBook(notify)
+  const { messages, proposal, selected, input: sentence, partial, warning, waiting } = current
+  const thinking = !!waiting
+  const [historyOpen, showHistory] = useState(false)
+  const [editing, edit] = useState(-1),
     [draft, set] = useState<Draft>()
-  const [saved, mark] = useState(false)
+  const warn = (warning: string) => update({ warning })
   const shared = data.model.startsWith('向晴免费 AI')
-  const [partial, setPartial] = useState('')
   const [mode, setMode] = useState<{ revision: string; enabled: boolean }>()
   const available = data.model !== '本地规则' && !data.model.startsWith('免费 · 本地模型')
   const showThought = available && (mode?.revision === data.aiRevision ? mode.enabled : shared)
@@ -76,9 +77,14 @@ export default function Assistant() {
   }, [chat, shared, thinking])
   const ref = useRef<HTMLTextAreaElement>(null),
     end = useRef<HTMLDivElement>(null)
-  const ctrl = useRef<AbortController | null>(null)
-  const lastService = useRef(data.aiRevision)
-  const [selected, select] = useState(new Set<GoalStep>())
+  const composing = useRef(false)
+  const requests = useRef(new Map<string, AbortController>())
+  useEffect(
+    () => () => {
+      for (const c of requests.current.values()) c.abort()
+    },
+    [],
+  )
   const drafts = proposal.items
   const goals = proposal.goals ?? []
   const currentMessages = messages.map((m, i) =>
@@ -86,18 +92,18 @@ export default function Assistant() {
       ? { ...m, preview: previewText(proposal, data.goals) }
       : m,
   )
+  if (waiting) currentMessages.push({ text: waiting })
   const suggestions = goals.flatMap((g) => g.steps)
   const chosen = suggestions.filter((step) => selected.has(step))
   const batch = goals.map(({ steps, ...g }) => ({ ...g, steps: steps.filter((step) => selected.has(step)) }))
   const issue = goalBatchIssue(batch, data.goals)
   const replyStart = useRef<HTMLDivElement>(null)
   function updateGoals(next: typeof goals) {
-    propose({ ...proposal, goals: next })
-    warn('')
+    const kept = new Set(next.flatMap((g) => g.steps).filter((step) => selected.has(step)))
+    commit({ proposal: next.length ? { ...proposal, goals: next } : blank, selected: kept }, { warning: '' })
   }
-  function choose(steps: Set<GoalStep>) {
-    select(steps)
-    warn('')
+  function choose(selected: Set<GoalStep>) {
+    commit({ selected }, { warning: '' })
   }
   const goalFor = (d: Draft) =>
     data.goals.find((g) => !g.archived && g.id === d.goal && g.category === d.category)
@@ -112,87 +118,90 @@ export default function Assistant() {
     button?.scrollIntoView({ block: 'center' })
   }
   useEffect(() => {
-    if (!chat || editing >= 0) return
+    if (!chat || historyOpen || editing >= 0) return
     if (returnFromBinding.current) {
       returnFromBinding.current = false
       if (firstBinding.current) return locateMissing()
       end.current?.scrollIntoView({ block: 'nearest' })
       return
     }
-    if (!drafts.length) ref.current?.focus()
+    if (!drafts.length || !matchMedia('(pointer: coarse)').matches)
+      ref.current?.focus({ preventScroll: true })
     if ((goals.length || proposal.thought) && !thinking)
       replyStart.current?.scrollIntoView({ block: 'start' })
     else end.current?.scrollIntoView({ block: 'nearest' })
-  }, [chat, proposal.id, messages.length, editing, thinking])
+  }, [chat, current.id, historyOpen, proposal.id, messages.length, editing, thinking])
   useEffect(() => {
     const esc = (e: KeyboardEvent) => {
       if (chat && e.key === 'Escape' && !document.querySelector('[role=dialog]')) {
-        editing >= 0 ? edit(-1) : setChat(false)
+        if (historyOpen) showHistory(false)
+        else if (editing >= 0) edit(-1)
+        else setChat(false)
       }
     }
     window.addEventListener('keydown', esc)
     return () => window.removeEventListener('keydown', esc)
-  }, [chat, editing])
+  }, [chat, editing, historyOpen])
   async function send(q: string) {
     const text = q.trim()
-    if (!text || thinking || busy) return
+    if (!text || thinking || busy || requests.current.has(current.id)) return
     const c = new AbortController()
-    ctrl.current = c
-    setText('')
-    think(true)
-    warn('')
-    edit(-1)
-    mark(false)
-    const history = lastService.current === data.aiRevision ? currentMessages : []
-    lastService.current = data.aiRevision
-    setPartial('')
-    add([...history, { text }])
+    requests.current.set(current.id, c)
+    begin(text)
+    const service = JSON.stringify([data.model, data.aiRevision])
+    const contextFrom = current.service === service ? current.contextFrom : messages.length
+    const history = messages
+      .slice(contextFrom)
+      .slice(-6)
+      .map((m) => m.text)
     try {
       const answer: Proposal = await ask(
-        { text, items: drafts, history: history.slice(-6).map((m) => m.text), revision: data.aiRevision },
+        { text, items: drafts, history, revision: data.aiRevision },
         data.goals,
         c.signal,
         showThought
           ? (delta) => {
-              if (!c.signal.aborted) setPartial((prev) => (delta ? prev + delta : ''))
+              if (!c.signal.aborted) update((t) => ({ partial: delta ? t.partial + delta : '' }))
             }
           : undefined,
       )
       if (c.signal.aborted) return
-      select(new Set())
-      propose(answer)
-      add([
-        ...history,
-        { text },
-        { text: answer.message, engine: answer.engine, thought: answer.thought, requested: showThought },
-      ])
-      if (!chat) notify('助手已准备好草稿')
+      commit(
+        {
+          service,
+          contextFrom,
+          proposal: answer,
+          selected: new Set(),
+          messages: [
+            ...messages,
+            { text },
+            { text: answer.message, engine: answer.engine, thought: answer.thought, requested: showThought },
+          ],
+        },
+        { partial: '', waiting: '' },
+      )
     } catch (e) {
-      if (!c.signal.aborted) {
-        if (e instanceof HttpError && e.status === 429) {
-          add([...history, { text }, { text: '已超出限制' }])
-          propose({ ...proposal, engine: '', thought: undefined })
-          return
-        }
-        warn(
-          e instanceof HttpError && e.status === 409
+      if (c.signal.aborted) return
+      const warning =
+        e instanceof HttpError && e.status === 429
+          ? '已超出限制'
+          : e instanceof HttpError && e.status === 409
             ? e.message
-            : '暂时没有收到回复，原句已保留。可以重试或手动创建。',
-        )
-        setText(text)
-        add(history)
-      }
+            : '暂时没有收到回复，原句已保留。可以重试或手动创建。'
+      update((t) => ({ waiting: '', partial: '', warning, input: t.input || text }))
     } finally {
-      if (ctrl.current === c) {
-        setPartial('')
-        think(false)
-      }
+      requests.current.delete(current.id)
     }
   }
   function revise(items: Draft[]) {
-    propose({ ...proposal, items })
+    commit({ proposal: items.length ? { ...proposal, items } : blank }, { warning: '' })
     edit(-1)
-    warn('')
+  }
+  function confirmed(text: string) {
+    commit(
+      { messages: [...messages.slice(0, -1), { text }], proposal: blank, selected: new Set() },
+      { warning: '' },
+    )
   }
   async function confirmItems(allowSimilar = false) {
     warn('')
@@ -200,7 +209,7 @@ export default function Assistant() {
       if (goals.length) {
         if (issue) throw new Error(issue)
         const message =
-          '已创建 ' + goals.length + ' 个目标' + (chosen.length ? ' 和 ' + chosen.length + ' 项安排' : '')
+          '已创建 ' + goals.length + ' 个目标' + (chosen.length ? '和 ' + chosen.length + ' 项安排' : '')
         const result = await save(
           'createGoals',
           { items: batch, allowSimilar },
@@ -209,14 +218,7 @@ export default function Assistant() {
           proposal.id,
         )
         go(0, result.ids[0])
-        add([
-          ...currentMessages.slice(0, -1),
-          { ...currentMessages.at(-1), text: message + '。可以在目标看板查看。' },
-        ])
-        propose(blank)
-        select(new Set())
-        mark(true)
-        setChat(false)
+        confirmed(message + '，可在目标看板查看。')
         return
       }
       if (missingCount) {
@@ -234,59 +236,85 @@ export default function Assistant() {
       for (const draft of drafts) expandGoal(draft.goal)
       if (hasPlans) go(1)
       else go(0, drafts[0].goal)
-      add([
-        ...currentMessages.slice(0, -1),
-        {
-          ...currentMessages.at(-1),
-          text:
-            '已保存 ' +
-            drafts.length +
-            ' 项安排。' +
-            (hasPlans ? '在「更多功能 → 定时任务」中可以查看和暂停重复任务。' : '已加入看板。'),
-        },
-      ])
-      propose(blank)
-      mark(true)
-      setChat(false)
+      const tasks = drafts.filter((d) => !d.days.length).length
+      const plans = drafts.length - tasks
+      const count = [tasks && tasks + ' 项任务', plans && plans + ' 项定时任务'].filter(Boolean).join('和')
+      const target = draftGoals.every((g) => g?.id === draftGoals[0]?.id) ? draftGoals[0]?.name : ''
+      confirmed('已' + (target ? '在「' + target + '」下' : '') + '创建 ' + count + '。')
     } catch (e) {
       warn((e as Error).message)
     }
   }
-  function reset() {
-    ctrl.current?.abort()
-    setPartial('')
-    add([])
-    setText('')
+  function switchThread(id?: string) {
+    composing.current = false
+    returnFromBinding.current = false
     edit(-1)
-    propose(blank)
-    warn('')
-    think(false)
-    mark(false)
+    set(undefined)
+    open(id)
+    showHistory(false)
   }
   if (!chat) return null
   return (
     <>
-      <button type="button" aria-label="收起对话" className="chatBackdrop" onClick={() => setChat(false)} />
+      <button
+        type="button"
+        aria-label="收起对话"
+        className="chatBackdrop"
+        onClick={() => {
+          showHistory(false)
+          setChat(false)
+        }}
+      />
       <aside className="chatPanel" aria-label="向晴 AI 助手">
-        <div className="panelHead">
+        <div className="panelHead assistantHead">
+          {historyOpen ? (
+            <IconButton label="返回对话" onClick={() => showHistory(false)}>
+              <ArrowLeft />
+            </IconButton>
+          ) : null}
           <h2>
-            <Sparkles /> AI 助手
+            {!historyOpen && <Sparkles />} {historyOpen ? '历史对话' : 'AI 助手'}
           </h2>
           <div className="spacer" />
-          {!!messages.length && (
-            <CopyButton
-              label="复制全部对话"
-              text={currentMessages.map((m, i) => (i % 2 ? '向晴　' : '我　') + copyText(m)).join('\n\n')}
-            />
+          {editing < 0 && (
+            <>
+              {!historyOpen && !!currentMessages.length && (
+                <CopyButton
+                  label="复制全部对话"
+                  text={currentMessages.map((m, i) => (i % 2 ? '向晴　' : '我　') + copyText(m)).join('\n\n')}
+                />
+              )}
+              {!historyOpen && (
+                <IconButton label="历史对话" disabled={busy} onClick={() => showHistory(true)}>
+                  <History />
+                </IconButton>
+              )}
+              <Button
+                className="newChat"
+                size="sm"
+                variant="quiet"
+                disabled={busy}
+                onClick={() => switchThread()}
+              >
+                <SquarePen />
+                新对话
+              </Button>
+            </>
           )}
-          <IconButton onClick={reset} label="新对话">
-            <RotateCcw />
-          </IconButton>
-          <IconButton onClick={() => setChat(false)} label="收起 AI 助手">
+          <IconButton
+            onClick={() => {
+              showHistory(false)
+              setChat(false)
+            }}
+            label="收起 AI 助手"
+          >
             <X />
           </IconButton>
         </div>
-        {editing >= 0 && draft ? (
+        {children}
+        {historyOpen ? (
+          <ChatHistory active={current.id} threads={threads} open={switchThread} remove={remove} />
+        ) : editing >= 0 && draft ? (
           <form
             className="sheetForm"
             onSubmit={(e) => {
@@ -308,22 +336,24 @@ export default function Assistant() {
           </form>
         ) : (
           <>
-            <div className="thread">
+            <div className="thread" key={current.id}>
               <div className="aiLabel">
                 <ShieldCheck />
                 <span>{data.model}</span>
                 <div className="spacer" />
                 <AISettingsButton compact />
               </div>
-              <div className="bubble answer">
-                想创建目标，还是安排任务？一次可以说好几件事，确认后才会保存。
-              </div>
+              {!currentMessages.length && (
+                <div className="bubble answer">
+                  想创建目标，还是安排任务？一次可以说好几件事，确认后才会保存。
+                </div>
+              )}
               {shared && quota && (
                 <div className="hint mb-2" role="status">
                   {quota}
                 </div>
               )}
-              {!messages.length && (
+              {!currentMessages.length && (
                 <div className="exampleList">
                   {examples.map((x) => (
                     <button key={x} onClick={() => send(x)}>
@@ -368,6 +398,7 @@ export default function Assistant() {
                       <div className="spacer" />
                       <IconButton
                         label="编辑这项"
+                        disabled={busy}
                         onClick={() => {
                           set(v)
                           edit(i)
@@ -375,7 +406,11 @@ export default function Assistant() {
                       >
                         <Pencil />
                       </IconButton>
-                      <IconButton label="移除这项" onClick={() => revise(drafts.filter((_, k) => k !== i))}>
+                      <IconButton
+                        label="移除这项"
+                        disabled={busy}
+                        onClick={() => revise(drafts.filter((_, k) => k !== i))}
+                      >
                         <Trash2 />
                       </IconButton>
                     </div>
@@ -399,6 +434,7 @@ export default function Assistant() {
                         <button
                           type="button"
                           className="bindGoal"
+                          disabled={busy}
                           ref={i === firstMissing ? firstBinding : null}
                           aria-describedby={'draft-title-' + i + ' draft-error-' + i}
                           onClick={() => {
@@ -422,14 +458,9 @@ export default function Assistant() {
                   </div>
                 ))}
               {!goals.length && warning && (
-                <div className="warning" role="alert">
+                <div className={warning === '已超出限制' ? 'bubble answer' : 'warning'} role="alert">
                   {warning}
                 </div>
-              )}
-              {saved && (
-                <Button size="sm" onClick={() => setChat(false)}>
-                  查看安排
-                </Button>
               )}
               <div ref={end} />
             </div>
@@ -488,7 +519,7 @@ export default function Assistant() {
               )}
               {!thinking && !!drafts.length && (
                 <div className="row between">
-                  <Button variant="ghost" size="sm" onClick={() => revise([])}>
+                  <Button variant="ghost" size="sm" disabled={busy} onClick={() => revise([])}>
                     放弃草稿
                   </Button>
                   <Button
@@ -506,7 +537,7 @@ export default function Assistant() {
                   <form
                     onSubmit={(e) => {
                       e.preventDefault()
-                      send(sentence)
+                      if (!composing.current) send(sentence)
                     }}
                   >
                     <textarea
@@ -515,12 +546,29 @@ export default function Assistant() {
                       maxLength={1000}
                       placeholder={drafts.length ? '继续调整，例如“健身改成周一三五”' : '告诉我想做的事…'}
                       value={sentence}
-                      onChange={(e) => setText(e.target.value)}
+                      aria-label="输入消息"
+                      enterKeyHint="send"
+                      onChange={(e) => update({ input: e.target.value })}
+                      onCompositionStart={() => {
+                        composing.current = true
+                      }}
+                      onCompositionEnd={() => {
+                        composing.current = false
+                      }}
+                      onBlur={() => {
+                        composing.current = false
+                      }}
                       onKeyDown={(e) => {
-                        if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                          e.preventDefault()
-                          send(sentence)
-                        }
+                        if (
+                          e.key !== 'Enter' ||
+                          e.shiftKey ||
+                          composing.current ||
+                          e.nativeEvent.isComposing ||
+                          e.nativeEvent.keyCode === 229
+                        )
+                          return
+                        e.preventDefault()
+                        if (!e.repeat) e.currentTarget.form?.requestSubmit()
                       }}
                     />
                     {available && (
@@ -531,12 +579,13 @@ export default function Assistant() {
                         disabled={thinking}
                         onClick={() => setMode({ revision: data.aiRevision, enabled: !showThought })}
                       >
-                        <Brain /> 深度思考 {showThought && <Check />}
+                        <Brain /> 深度思考
                       </button>
                     )}
+                    <span className="enterHint">Enter 发送 · Shift + Enter 换行</span>
                     <IconButton
                       variant="default"
-                      disabled={!sentence.trim() || thinking}
+                      disabled={!sentence.trim() || thinking || busy}
                       type="submit"
                       label="发送"
                     >

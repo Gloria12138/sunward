@@ -39,25 +39,31 @@ export async function unseal(context: string, value: string) {
   )
   return new TextDecoder().decode(clear)
 }
+export function draftKeys(prefix: string) {
+  return [...drafts.keys()].filter((key) => key.startsWith(prefix))
+}
+
+export async function saveDraft(name: string, value: string) {
+  drafts.set(name, value)
+  const revision = Symbol()
+  pending.set(name, revision)
+  try {
+    const ciphertext = await seal(name, value)
+    if (pending.get(name) === revision) localStorage.setItem(name, ciphertext)
+  } finally {
+    if (pending.get(name) === revision) pending.delete(name)
+  }
+}
+
 export const personalStorage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> = {
   getItem(name) {
     return name.includes(':draft:') ? (drafts.get(name) ?? null) : localStorage.getItem(name)
   },
   setItem(name, value) {
     if (!name.includes(':draft:')) return localStorage.setItem(name, value)
-    drafts.set(name, value)
-    const revision = Symbol()
-    pending.set(name, revision)
-    void seal(name, value)
-      .then((ciphertext) => {
-        if (pending.get(name) === revision) {
-          pending.delete(name)
-          localStorage.setItem(name, ciphertext)
-        }
-      })
-      .catch(() => {
-        /* Keep the draft available in memory if storage is full. */
-      })
+    void saveDraft(name, value).catch(() => {
+      /* Keep the draft available in memory if storage is full. */
+    })
   },
   removeItem(name) {
     pending.delete(name)

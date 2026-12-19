@@ -8,13 +8,13 @@ test('已有目标下分别预览、确认和撤销多项任务', async ({ page:
     (await p.request.get('/api/state', { headers: { 'x-sunward': user } })).json()
   const btn = (name: string) => p.getByRole('button', { name, exact: true })
   const ask = async (text: string) => {
-    await btn('AI 助手').click()
     const input = p.locator('.composer textarea')
     await input.fill(text)
     await input.press('Enter')
   }
   await p.goto('/')
   await btn('暂时跳过').click()
+  await btn('AI 助手').click()
   await ask('创建两个目标：AI博主、创业项目')
   await btn('确认创建 2 个目标').click()
   await expect(p.locator('.goalBoard .groupName')).toHaveText(['AI博主', '创业项目'])

@@ -150,8 +150,30 @@ function Navigation() {
   )
 }
 function AppShell() {
-  const { data, query, view, go, create, sheet, setSheet, setChat, show, notice, save, attempt, edit } =
+  const { data, query, view, go, create, sheet, setSheet, chat, setChat, show, notice, save, attempt, edit } =
     useApp()
+  const snack = notice && (
+    <div className="snack" role="status">
+      <span>{notice.text}</span>
+      {notice.taskId && (
+        <button
+          onClick={() => {
+            const t = data.tasks.find((t) => t.id === notice.taskId)
+            if (t) edit(t)
+            show(null)
+          }}
+        >
+          {notice.command ? '补一句成果' : '查看'}
+        </button>
+      )}
+      {notice.command && (
+        <button onClick={() => attempt(save('undo', { command: notice.command! }, '已撤销'))}>撤销</button>
+      )}
+      <IconButton label="关闭提示" onClick={() => show(null)}>
+        <X />
+      </IconButton>
+    </div>
+  )
   useTheme(data.prefs.theme, sheet?.type === 'prefs')
   return (
     <div className="appShell">
@@ -242,7 +264,7 @@ function AppShell() {
           }
         </div>
       </main>
-      <Assistant />
+      <Assistant>{!sheet && snack}</Assistant>
       {data.timer && !sheet && <MiniTimer timer={data.timer} />}
       {sheet?.type === 'auth' ? (
         <AccountForm close={() => setSheet(null)} />
@@ -261,30 +283,7 @@ function AppShell() {
       ) : (
         sheet && <Editors sheet={sheet} />
       )}
-      {notice && (
-        <div className="snack" role="status">
-          <span>{notice.text}</span>
-          {notice.taskId && (
-            <button
-              onClick={() => {
-                const t = data.tasks.find((t) => t.id === notice.taskId)
-                if (t) edit(t)
-                show(null)
-              }}
-            >
-              {notice.command ? '补一句成果' : '查看'}
-            </button>
-          )}
-          {notice.command && (
-            <button onClick={() => attempt(save('undo', { command: notice.command! }, '已撤销'))}>
-              撤销
-            </button>
-          )}
-          <IconButton label="关闭提示" onClick={() => show(null)}>
-            <X />
-          </IconButton>
-        </div>
-      )}
+      {(!chat || sheet) && snack}
     </div>
   )
 }
